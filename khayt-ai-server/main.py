@@ -909,9 +909,22 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                     if len(polygon) > 64:
                         polygon = polygon[np.linspace(0, len(polygon) - 1, 64).astype(int)]
                     points = [to_point(px, py) for px, py in polygon]
-                    if len({(p["x"], p["y"]) for p in points}) < 9 or polygon_has_self_intersection(points):
-                        # Do not replace detailed geometry with a convex hull:
-                        # dropping a region is safer than silently changing its shape.
+                    # Validate the exact rounded coordinates that normalize_design will receive.
+                    # Very small contours can survive pixel filtering but collapse after mapping
+                    # into the normalized embroidery workspace; reject only that component rather
+                    # than aborting the entire image conversion.
+                    normalized_area = abs(sum(
+                        points[i]["x"] * points[(i + 1) % len(points)]["y"]
+                        - points[(i + 1) % len(points)]["x"] * points[i]["y"]
+                        for i in range(len(points))
+                    ) / 2) if len(points) >= 3 else 0.0
+                    if (
+                        len({(p["x"], p["y"]) for p in points}) < 9
+                        or normalized_area < 0.00005
+                        or polygon_has_self_intersection(points)
+                    ):
+                        # Do not replace detailed geometry with a convex hull or invent a fill.
+                        # Keep the rest of the source artwork and report this rejected component.
                         rejected += 1
                         continue
                     objects.append({
