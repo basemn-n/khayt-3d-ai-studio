@@ -7,11 +7,14 @@ import logging
 import math
 import os
 import re
+import secrets
+import time
+from collections import deque
 from typing import Any
 
 import httpx
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, Header, Query
 from fastapi.responses import Response
 import pyembroidery
 from fastapi.middleware.cors import CORSMiddleware
@@ -1565,3 +1568,105 @@ async def transcribe_audio(file: UploadFile = File(...)) -> dict[str, Any]:
             status_code=502,
             detail="تعذر تحويل التسجيل الصوتي إلى نص. تحقق من إعدادات خدمة الصوت ومفتاح API.",
         ) from exc
+
+
+# Scoped Khayt app-control relay. Commands are limited to an allowlist and paired browser.
+from threading import Lock
+from pydantic import BaseModel, Field
+from fastapi import Header
+
+_agent_lock = Lock()
+_agent_browsers: dict[str, dict[str, Any]] = {}
+_agent_queues: dict[str, deque] = {}
+_agent_results: dict[str, dict[str, Any]] = {}
+_AGENT_ALLOWED = {"status", "go_to_step", "set_tool", "show_trace", "inspect", "recalculate"}
+_AGENT_TOOLS = {"select", "nodes", "fusion", "complex", "inputA", "inputB", "inputC", "run", "triple", "motifLine", "backstitch", "satinWide", "applique", "circle", "star", "ring", "erase"}
+_AGENT_MODES = {"compare", "paths", "source"}
+
+class AgentPairRequest(BaseModel):
+    label: str = Field(default="Khayt browser", max_length=60)
+
+class AgentCommandRequest(BaseModel):
+    browser_id: str = Field(min_length=32, max_length=128)
+    action: str = Field(min_length=2, max_length=32)
+    args: dict[str, Any] = Field(default_factory=dict)
+
+class AgentResultRequest(BaseModel):
+    browser_id: str = Field(min_length=32, max_length=128)
+    command_id: str = Field(min_length=16, max_length=80)
+    ok: bool
+    result: dict[str, Any] = Field(default_factory=dict)
+    error: str | None = Field(default=None, max_length=500)
+
+def _agent_auth(authorization: str | None) -> None:
+    expected = os.getenv("KHAYT_AGENT_API_TOKEN", "").strip()
+    if not expected:
+        raise HTTPException(status_code=503, detail="التحكم عن بعد غير مهيأ: أضف KHAYT_AGENT_API_TOKEN إلى إعدادات الخادم.")
+    supplied = (authorization or "").removeprefix("Bearer ").strip()
+    if not secrets.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="بيانات اتصال الوكيل غير صحيحة.")
+
+@app.post("/api/agent/pair")
+async def agent_pair(request: AgentPairRequest) -> dict[str, Any]:
+    browser_id = secrets.token_urlsafe(36)
+    with _agent_lock:
+        _agent_browsers[browser_id] = {"label": request.label, "created": time.time(), "last_seen": time.time()}
+        _agent_queues[browser_id] = deque()
+    return {"ok": True, "browser_id": browser_id, "expires_in": 86400}
+
+@app.post("/api/agent/commands")
+async def agent_enqueue(request: AgentCommandRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _agent_auth(authorization)
+    if request.action not in _AGENT_ALLOWED:
+        raise HTTPException(status_code=422, detail="الأمر غير مسموح.")
+    with _agent_lock:
+        browser = _agent_browsers.get(request.browser_id)
+        if not browser or time.time() - browser["created"] > 86400:
+            raise HTTPException(status_code=404, detail="جلسة خيط غير مقترنة أو انتهت. أعد تفعيل الاتصال من داخل البرنامج.")
+        if len(_agent_queues[request.browser_id]) >= 20:
+            raise HTTPException(status_code=429, detail="قائمة أوامر خيط ممتلئة؛ انتظر تنفيذ الأوامر السابقة.")
+        args = request.args
+        if request.action == "go_to_step" and (not isinstance(args.get("step"), int) or not 0 <= args["step"] <= 9):
+            raise HTTPException(status_code=422, detail="رقم المرحلة يجب أن يكون من 0 إلى 9.")
+        if request.action == "set_tool" and args.get("tool") not in _AGENT_TOOLS:
+            raise HTTPException(status_code=422, detail="أداة غير مسموح بها.")
+        if request.action == "show_trace" and args.get("mode") not in _AGENT_MODES:
+            raise HTTPException(status_code=422, detail="وضع عرض غير مسموح.")
+        command_id = secrets.token_urlsafe(18)
+        _agent_queues[request.browser_id].append({"id": command_id, "action": request.action, "args": args, "created": time.time()})
+    return {"ok": True, "command_id": command_id, "state": "queued"}
+
+@app.get("/api/agent/commands/next")
+async def agent_next(browser_id: str = Query(min_length=32, max_length=128)) -> dict[str, Any]:
+    with _agent_lock:
+        browser = _agent_browsers.get(browser_id)
+        if not browser or time.time() - browser["created"] > 86400:
+            raise HTTPException(status_code=404, detail="جلسة الاتصال انتهت.")
+        browser["last_seen"] = time.time()
+        queue = _agent_queues.get(browser_id)
+        command = queue.popleft() if queue else None
+    return {"ok": True, "command": command}
+
+@app.post("/api/agent/commands/result")
+async def agent_result(request: AgentResultRequest) -> dict[str, Any]:
+    with _agent_lock:
+        browser = _agent_browsers.get(request.browser_id)
+        if not browser:
+            raise HTTPException(status_code=404, detail="جلسة الاتصال غير موجودة.")
+        _agent_results[request.command_id] = {"ok": request.ok, "result": request.result, "error": request.error, "at": time.time()}
+    return {"ok": True}
+
+@app.get("/api/agent/commands/{command_id}")
+async def agent_command_result(command_id: str, browser_id: str = Query(min_length=32, max_length=128), authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    _agent_auth(authorization)
+    with _agent_lock:
+        if browser_id not in _agent_browsers:
+            raise HTTPException(status_code=404, detail="جلسة خيط غير موجودة.")
+        result = _agent_results.get(command_id)
+    if not result:
+        return {"ok": True, "state": "pending"}
+    return {"ok": True, "state": "completed", **result}
+
+@app.get("/api/agent/health")
+async def agent_health() -> dict[str, Any]:
+    return {"ok": True, "service": "khayt-agent-relay", "version": 1, "auth_configured": bool(os.getenv("KHAYT_AGENT_API_TOKEN", "").strip())}
