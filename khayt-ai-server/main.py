@@ -286,8 +286,17 @@ def polygon_has_self_intersection(points: list[dict[str, Any]]) -> bool:
 
 def normalize_design(payload: dict[str, Any], width: float, height: float, min_objects: int = 3) -> dict[str, Any]:
     raw_objects = payload.get("objects")
-    if not isinstance(raw_objects, list) or not min_objects <= len(raw_objects) <= 250:
-        raise HTTPException(status_code=502, detail=f"يجب أن يحتوي التصميم على {min_objects} إلى 250 كائناً هندسياً صالحاً.")
+    raw_count = len(raw_objects) if isinstance(raw_objects, list) else -1
+    if not isinstance(raw_objects, list) or not min_objects <= raw_count <= 250:
+        logger.error(
+            "Geometry normalization rejected object list: min_objects=%s raw_type=%s raw_count=%s keys=%s",
+            min_objects, type(raw_objects).__name__, raw_count,
+            list(payload.keys()) if isinstance(payload, dict) else type(payload).__name__,
+        )
+        raise HTTPException(
+            status_code=502,
+            detail=f"فشل فحص المسارات قبل التطريز: عدد الكائنات المستخرجة فعلياً {raw_count} (المطلوب {min_objects} إلى 250). لم يتم تعديل التصميم.",
+        )
 
     objects: list[dict[str, Any]] = []
     geometry_fingerprints: set[tuple[tuple[float, float], ...]] = set()
@@ -1137,7 +1146,15 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             break
 
     if len(objects) < 3:
-        raise HTTPException(status_code=422, detail="لم نستطع استخراج ثلاثة مسارات أو مساحات واضحة على الأقل. لم نُنشئ نقشاً بديلاً؛ جرّب صورة أوضح.")
+        logger.warning(
+            "Image tracing extracted too few geometries: objects=%s components=%s rejected=%s skeleton_paths=%s image=%sx%s crop=%sx%s",
+            len(objects), component_count - 1, rejected, skeleton_path_count,
+            original_w, original_h, dw, dh,
+        )
+        raise HTTPException(
+            status_code=422,
+            detail=f"لم يستخرج التتبع مسارات كافية: وجد {len(objects)} كائنات فقط من {component_count - 1} مناطق متصلة، ورفض {rejected} أجزاء. الصورة الأصلية محفوظة ولم يتغير التصميم.",
+        )
     traced = normalize_design(
         {
             "summary": "إعادة رسم أحادية اللون للصورة المرجعية: المساحات تُحوّل إلى تعبئة، والخطوط الرفيعة إلى مسارات غرزة جارية قابلة للتحرير.",
