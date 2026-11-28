@@ -830,6 +830,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
 
     objects_by_label: dict[int, list[tuple[int, dict[str, Any]]]] = {}
     foreground_labels: list[int] = []
+    candidate_components = 0
     rejected = 0
     hole_count = 0
     colour_regions: dict[str, int] = {}
@@ -934,11 +935,10 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
 
         # Keep the strongest 80 candidates per palette class while processing all
         # colours. The final global limit is applied fairly across palette classes.
+        candidate_components += len(label_objects)
         objects_by_label[label] = sorted(
             label_objects, key=lambda item: item[0], reverse=True
         )[:80]
-
-    candidate_components = sum(len(items) for items in objects_by_label.values())
     objects: list[dict[str, Any]] = []
     # Round-robin by palette class prevents a noisy/high-fragmentation colour from
     # consuming the entire 80-object budget before other thread colours are visited.
