@@ -251,8 +251,8 @@ def polygon_has_self_intersection(points: list[dict[str, Any]]) -> bool:
 
 def normalize_design(payload: dict[str, Any], width: float, height: float) -> dict[str, Any]:
     raw_objects = payload.get("objects")
-    if not isinstance(raw_objects, list) or not 3 <= len(raw_objects) <= 80:
-        raise HTTPException(status_code=502, detail="يجب أن يحتوي التصميم على 3 إلى 80 كائناً هندسياً صالحاً.")
+    if not isinstance(raw_objects, list) or not 3 <= len(raw_objects) <= 250:
+        raise HTTPException(status_code=502, detail="يجب أن يحتوي التصميم على 3 إلى 250 كائناً هندسياً صالحاً.")
 
     objects: list[dict[str, Any]] = []
     geometry_fingerprints: set[tuple[tuple[float, float], ...]] = set()
@@ -323,6 +323,7 @@ def normalize_design(payload: dict[str, Any], width: float, height: float) -> di
             "name": str(raw.get("name") or f"كائن {index}")[:80],
             "type": kind,
             "points": clean_points,
+            "holes": raw.get("holes", []),
             "closed": closed,
             "color": color,
             "fill": {"tatami": "tatami", "satin": "satin", "run": "run", "triple": "triple", "backstitch": "backstitch"}[kind],
