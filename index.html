@@ -756,6 +756,42 @@ const KhaytAgent=Object.freeze({
 });
 Object.defineProperty(window,'KhaytAgent',{value:KhaytAgent,writable:false,configurable:false});
 window.dispatchEvent(new CustomEvent('khayt:agent-ready',{detail:{version:1}}));
+
+/* Pair this studio tab to the authenticated Khayt relay; only named actions are accepted. */
+let khaytAgentBrowserId=null,khaytAgentPollStarted=false;
+async function khaytAgentPairAndPoll(){
+ if(khaytAgentPollStarted)return;khaytAgentPollStarted=true;
+ try{
+  const pairResponse=await fetch(aiBase()+'/api/agent/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:'Khayt 3D studio'})});
+  if(!pairResponse.ok)throw new Error('HTTP '+pairResponse.status);
+  const pair=await pairResponse.json();khaytAgentBrowserId=pair.browser_id;
+  window.dispatchEvent(new CustomEvent('khayt:agent-paired',{detail:{version:1}}));
+  while(khaytAgentBrowserId){
+   try{
+    const response=await fetch(aiBase()+'/api/agent/commands/next?browser_id='+encodeURIComponent(khaytAgentBrowserId),{cache:'no-store'});
+    if(!response.ok){await new Promise(resolve=>setTimeout(resolve,2000));continue}
+    const data=await response.json(),command=data.command;
+    if(command){
+     let ok=true,result={},error=null;
+     try{
+      const a=command.args||{};
+      if(command.action==='status')result=KhaytAgent.status();
+      else if(command.action==='go_to_step')result=KhaytAgent.goToStep(a.step);
+      else if(command.action==='set_tool')result=KhaytAgent.setTool(a.tool);
+      else if(command.action==='show_trace')result=KhaytAgent.showTrace(a.mode);
+      else if(command.action==='inspect')result=KhaytAgent.inspect();
+      else if(command.action==='recalculate')result=KhaytAgent.recalculate();
+      else throw new Error('الأمر غير معروف');
+     }catch(e){ok=false;error=String(e?.message||e)}
+     await fetch(aiBase()+'/api/agent/commands/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser_id:khaytAgentBrowserId,command_id:command.id,ok,result,error})});
+    }else await new Promise(resolve=>setTimeout(resolve,800));
+   }catch(e){await new Promise(resolve=>setTimeout(resolve,2000))}
+  }
+ }catch(e){console.warn('Khayt remote control relay unavailable:',e)}
+ finally{khaytAgentPollStarted=false}
+}
+khaytAgentPairAndPoll();
+
 const restoredDraft=restoreDraft();syncLayoutInputs();updateLayoutSummary();$('watchLayoutEmbroidery').disabled=!layoutPlan.pieces.some(p=>p.type==='border');syncSimulationControls();$('fabricSize').textContent=`${$('fabricW').value} × ${$('fabricH').value} مم`;setStep(0);setTool('select');recalc();if(restoredDraft)toast('تم استعادة آخر مسودة محفوظة تلقائياً');updateHistoryButtons();updateHistoryButtons();window.addEventListener('beforeunload',persistDraft);document.addEventListener('pointerup',persistDraft);
 let borderSimResult=null,borderSimCursor=0,borderSimTimer=null,borderSimPlaying=false,borderSimZoom=1,borderSimPanX=0,borderSimPanY=0,borderSimDrag=null;
 const borderSimCanvas=$('borderSimCanvas'),borderSimCtx=borderSimCanvas?.getContext('2d');
