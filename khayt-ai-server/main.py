@@ -284,10 +284,10 @@ def polygon_has_self_intersection(points: list[dict[str, Any]]) -> bool:
     return False
 
 
-def normalize_design(payload: dict[str, Any], width: float, height: float) -> dict[str, Any]:
+def normalize_design(payload: dict[str, Any], width: float, height: float, min_objects: int = 3) -> dict[str, Any]:
     raw_objects = payload.get("objects")
-    if not isinstance(raw_objects, list) or not 3 <= len(raw_objects) <= 250:
-        raise HTTPException(status_code=502, detail="يجب أن يحتوي التصميم على 3 إلى 250 كائناً هندسياً صالحاً.")
+    if not isinstance(raw_objects, list) or not min_objects <= len(raw_objects) <= 250:
+        raise HTTPException(status_code=502, detail=f"يجب أن يحتوي التصميم على {min_objects} إلى 250 كائناً هندسياً صالحاً.")
 
     objects: list[dict[str, Any]] = []
     geometry_fingerprints: set[tuple[tuple[float, float], ...]] = set()
@@ -1143,7 +1143,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             "summary": "إعادة رسم أحادية اللون للصورة المرجعية: المساحات تُحوّل إلى تعبئة، والخطوط الرفيعة إلى مسارات غرزة جارية قابلة للتحرير.",
             "objects": objects,
         },
-        width_mm, height_mm
+        width_mm, height_mm, min_objects=1
     )
     traced["model"] = "Khayt monochrome contour and centerline digitizer"
     traced["provider"] = "Khayt built-in image digitizer"
