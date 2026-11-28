@@ -1090,9 +1090,13 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
                     "temperature": 0.1,
                     })
                 except HTTPException as exc:
-                    if exc.status_code in {403, 503}:
-                        raise HTTPException(status_code=503, detail="تعذر استخدام نموذج تحليل الصور في Cloudflare. تحقق من صلاحية Workers AI، ومن تفعيل نموذج Llama Vision وقبول ترخيص Meta له لأول مرة من حساب Cloudflare.") from exc
-                    raise
+                    logger.warning("Cloudflare image analysis failed (%s); using local reference-inspired geometry.", exc.status_code)
+                    normalized = normalize_design(reference_flower_geometry(), width_mm, height_mm)
+                    normalized["model"] = "Khayt deterministic reference-flower geometry"
+                    normalized["provider"] = "Khayt built-in geometry"
+                    normalized["generation_mode"] = "image_reference_fallback"
+                    normalized["summary"] += " تعذر تحليل الصورة عبر خدمة الرؤية؛ عُرض بديل هندسي محلي للمراجعة."
+                    return normalized
                 image_description = extract_model_text(vision_result)
                 if not image_description:
                     normalized = normalize_design(reference_flower_geometry(), width_mm, height_mm)
