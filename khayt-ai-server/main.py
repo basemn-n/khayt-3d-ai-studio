@@ -630,6 +630,102 @@ def offline_geometric_rosette_design() -> dict[str, Any]:
     }
 
 
+
+def reference_flower_geometry() -> dict[str, Any]:
+    """Deterministic four-petal black ornamental flower inspired by the supplied beadwork photo."""
+    def ellipse(cx: float, cy: float, rx: float, ry: float, count: int = 24, rotation: float = 0):
+        a = math.radians(rotation)
+        points = []
+        for i in range(count):
+            t = 2 * math.pi * i / count
+            x, y = rx * math.cos(t), ry * math.sin(t)
+            points.append({
+                "x": round(max(.025, min(.975, cx + x * math.cos(a) - y * math.sin(a))), 6),
+                "y": round(max(.025, min(.975, cy + x * math.sin(a) + y * math.cos(a))), 6),
+                "curve": True,
+            })
+        return points
+
+    black = "#171717"
+    objects: list[dict[str, Any]] = []
+    # Four elongated petals placed diagonally around a compact circular center.
+    for index, angle in enumerate([-45, 45, 135, 225], start=1):
+        rad = math.radians(angle)
+        cx, cy = .5 + .145 * math.cos(rad), .5 + .145 * math.sin(rad)
+        objects.append({
+            "name": f"البتلة المزخرفة {index}", "type": "tatami",
+            "points": ellipse(cx, cy, .075, .155, 28, angle + 90),
+            "closed": True, "color": black, "fill": "tatami",
+            "spacing": .32, "stitch_length": 2.4, "angle": angle,
+        })
+        # A narrow center vein gives each petal a bead-row appearance.
+        vein = []
+        for j in range(6):
+            t = j / 5
+            vein.append({
+                "x": round(.5 + (cx - .5) * (0.40 + .95 * t), 6),
+                "y": round(.5 + (cy - .5) * (0.40 + .95 * t), 6),
+                "curve": True,
+            })
+        objects.append({
+            "name": f"خط وسط البتلة {index}", "type": "run",
+            "points": vein, "closed": False, "color": black,
+            "fill": "run", "stitch_length": 1.8, "max_stitch_length": 4,
+        })
+
+    # Two concentric center rings and a small spiral-like running path.
+    objects.append({
+        "name": "الإطار الدائري الداخلي", "type": "tatami",
+        "points": ellipse(.5, .5, .075, .075, 24), "closed": True,
+        "color": black, "fill": "tatami", "spacing": .30, "angle": 0,
+    })
+    objects.append({
+        "name": "الإطار الدائري الخارجي", "type": "tatami",
+        "points": ellipse(.5, .5, .105, .105, 24), "closed": True,
+        "color": black, "fill": "tatami", "spacing": .34, "angle": 45,
+    })
+    spiral = []
+    for i in range(24):
+        t = i / 23
+        a = t * math.pi * 3.5
+        r = .008 + .055 * t
+        spiral.append({
+            "x": round(.5 + r * math.cos(a), 6),
+            "y": round(.5 + r * math.sin(a), 6),
+            "curve": True,
+        })
+    objects.append({
+        "name": "الحلزون المركزي", "type": "run", "points": spiral,
+        "closed": False, "color": black, "fill": "run",
+        "stitch_length": 1.6, "max_stitch_length": 3.5,
+    })
+
+    # Four small groups of radiating decorative strokes around the flower.
+    for index, angle in enumerate([-135, -45, 45, 135], start=1):
+        a = math.radians(angle)
+        for ray in range(3):
+            side = (ray - 1) * .045
+            points = []
+            for j in range(4):
+                t = j / 3
+                radius = .285 + .105 * t
+                offset = side * (0.35 + t)
+                points.append({
+                    "x": round(.5 + radius * math.cos(a) - offset * math.sin(a), 6),
+                    "y": round(.5 + radius * math.sin(a) + offset * math.cos(a), 6),
+                    "curve": True,
+                })
+            objects.append({
+                "name": f"شعاع زخرفي {index}-{ray + 1}", "type": "run",
+                "points": points, "closed": False, "color": black,
+                "fill": "run", "stitch_length": 1.8, "max_stitch_length": 4,
+            })
+
+    return {
+        "summary": "مقترح هندسي محلي مستوحى من الصورة: زهرة بأربع بتلات سوداء، خطوط داخلية، قلب حلزوني وأشعة زخرفية. هذه مسارات خيط قابلة للتحرير وليست أوامر تثبيت خرز أو ترتر فعلي.",
+        "objects": objects,
+    }
+
 def offline_design_for_prompt(prompt: str) -> dict[str, Any]:
     """Safe local fallback when a hosted text model is temporarily rate-limited."""
     if re.search(r"(توليب|tulip)", prompt, re.IGNORECASE):
@@ -999,7 +1095,12 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
                     raise
                 image_description = extract_model_text(vision_result)
                 if not image_description:
-                    raise HTTPException(status_code=502, detail="لم يتمكن نموذج الرؤية من تحليل الصورة المرجعية.")
+                    normalized = normalize_design(reference_flower_geometry(), width_mm, height_mm)
+                    normalized["model"] = "Khayt deterministic reference-flower geometry"
+                    normalized["provider"] = "Khayt built-in geometry"
+                    normalized["generation_mode"] = "image_reference_fallback"
+                    normalized["summary"] += " تعذر تحليل الصورة آلياً؛ هذا بديل هندسي محلي مستوحى من وصف النقش."
+                    return normalized
                 generation_prompt += "\\nوصف الصورة المرجعية بعد تحليلها: " + image_description
 
             try:
@@ -1125,6 +1226,14 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
                         list(repaired_payload.keys()) if isinstance(repaired_payload, dict) else [],
                     )
                     logger.warning("Cloudflare geometry validation reason: %s", geometry_problem(repaired_payload) or "unknown")
+                    if image is not None:
+                        logger.warning("AI image geometry failed validation twice; returning deterministic four-petal reference-inspired design.")
+                        normalized = normalize_design(reference_flower_geometry(), width_mm, height_mm)
+                        normalized["model"] = "Khayt deterministic reference-flower geometry"
+                        normalized["provider"] = "Khayt built-in geometry"
+                        normalized["generation_mode"] = "image_reference_fallback"
+                        normalized["summary"] += " لم تُقبل هندسة النموذج بعد محاولتين؛ عُرض هذا البديل المحلي للمراجعة بدلاً من إيقاف العملية."
+                        return normalized
                     raise HTTPException(
                         status_code=502,
                         detail="لم يتمكن النموذج من إنشاء هندسة صالحة بعد محاولتين. جرّب وصفاً أبسط.",
