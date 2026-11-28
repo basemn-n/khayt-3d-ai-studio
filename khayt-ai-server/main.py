@@ -54,6 +54,10 @@ mcp = FastMCP(
     ),
     stateless_http=True,
     json_response=True,
+    transport_security=TransportSecuritySettings(
+        allowed_hosts=["khayt-ai.onrender.com", "khayt-ai.onrender.com:*"],
+        allowed_origins=["https://chatgpt.com", "https://chat.openai.com"],
+    ),
 )
 
 @asynccontextmanager
@@ -1789,10 +1793,5 @@ async def khayt_save_project(pairing_code: str) -> dict[str, Any]:
 
 # ChatGPT connects to this public HTTPS Streamable HTTP endpoint.
 # Restrict Host routing to the Render API hostname; pairing codes scope each tool call.
-_mcp_asgi = mcp.streamable_http_app(
-    transport_security=TransportSecuritySettings(
-        allowed_hosts=["khayt-ai.onrender.com", "khayt-ai.onrender.com:*"],
-        allowed_origins=["https://chatgpt.com", "https://chat.openai.com"],
-    )
-)
+_mcp_asgi = mcp.streamable_http_app()
 app.mount("/", _mcp_asgi)
