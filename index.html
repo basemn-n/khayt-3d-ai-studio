@@ -191,6 +191,199 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
  .props{height:auto!important;max-height:calc(100dvh - 145px);overflow-y:auto!important;overscroll-behavior:contain}
 }
 
+
+/* KHAYT STUDIO — professional workspace redesign v2 */
+:root{
+ --bg:#eef2f7!important;--paper:#ffffff!important;--ink:#172033!important;
+ --muted:#718096!important;--line:#dce4ef!important;--green:#2563eb!important;
+ --mint:#eaf1ff!important;--dark:#111b2e!important;--gold:#b88a43!important;
+ --red:#c2413b!important
+}
+*{scrollbar-color:#c5d0df transparent;scrollbar-width:thin}
+body{background:linear-gradient(145deg,#f5f7fb 0%,#edf2f8 100%)!important;color:#172033!important}
+.app{min-height:100dvh!important;background:transparent}
+.top{
+ position:sticky;top:0;z-index:30;height:auto!important;min-height:70px;
+ padding:10px 22px!important;gap:16px!important;
+ background:rgba(16,27,46,.97)!important;color:#fff!important;
+ border:0!important;box-shadow:0 8px 28px #111b2e20!important;
+ backdrop-filter:blur(14px)
+}
+.brand{color:#fff!important;min-width:165px!important;gap:11px!important;font-size:16px!important}
+.logo{width:42px!important;height:42px!important;border-radius:13px!important;
+ background:linear-gradient(145deg,#4c8dff,#2456bd)!important;
+ box-shadow:0 5px 16px #2563eb55;font-size:22px!important}
+.brand small{color:#aebdd4!important;font-size:10px!important}
+.project-name{width:190px!important;max-width:20vw;background:#202e45!important;
+ border:1px solid #3b4b65!important;color:#fff!important;border-radius:10px!important;
+ padding:10px 12px!important}
+.project-name:focus{outline:2px solid #6fa2ff;outline-offset:1px}
+.top-actions{gap:7px!important;align-items:center;overflow-x:auto!important;
+ padding:4px 2px!important;scrollbar-width:thin}
+.top-actions .btn{border:1px solid #3b4b65!important;background:#202e45!important;
+ color:#e8eef8!important;border-radius:9px!important;padding:9px 11px!important;
+ font-size:11px!important;font-weight:600!important;white-space:nowrap}
+.top-actions .btn:hover{background:#2a3b58!important;border-color:#7299d8!important}
+.top-actions .btn.primary,.top-actions #exportDST{background:#2563eb!important;
+ border-color:#2563eb!important;color:#fff!important}
+.top-actions .ai-launch{background:linear-gradient(135deg,#7956d8,#4f46b8)!important;
+ border-color:#7965d8!important;color:#fff!important}
+#khaytAssistantLauncher{background:linear-gradient(135deg,#0f9b82,#087565)!important;
+ box-shadow:0 4px 13px #0f9b8240!important}
+.layout{
+ grid-template-columns:258px minmax(0,1fr)!important;
+ min-height:calc(100dvh - 70px)!important;
+ align-items:stretch!important;overflow:visible!important
+}
+.nav{
+ position:sticky;top:70px;height:calc(100dvh - 70px);align-self:start;
+ background:#17243a!important;color:#e8eef8!important;
+ border:0!important;padding:22px 14px!important;
+ box-shadow:inset -1px 0 #ffffff0c!important;overflow-y:auto!important
+}
+.nav-title{color:#9fb0ca!important;font-size:10px!important;font-weight:800!important;
+ letter-spacing:.3px;padding:5px 11px 16px!important}
+.step{
+ display:flex!important;min-height:48px;align-items:center!important;gap:11px!important;
+ padding:9px 11px!important;margin:0 0 6px!important;width:100%;
+ color:#c4d0e2!important;background:transparent!important;border:1px solid transparent!important;
+ border-radius:11px!important;font-size:11px!important;font-weight:500!important;
+ transition:background .18s,border-color .18s,transform .18s
+}
+.step:hover{background:#ffffff0b!important;border-color:#ffffff12!important;transform:translateX(-2px)}
+.step .num{width:29px!important;height:29px!important;flex:none;border-radius:9px!important;
+ color:#c4d0e2!important;background:#2b3b55!important;font-size:11px!important}
+.step.active{color:#fff!important;background:linear-gradient(100deg,#285dbb,#234b91)!important;
+ border-color:#5c8ee0!important;box-shadow:0 6px 18px #0b1a3440!important;font-weight:700!important}
+.step.active .num{background:#fff!important;color:#2456a8!important}
+.step.done .num{background:#174e46!important;color:#77e0c2!important}
+.center{padding:0 18px 22px!important;min-width:0;overflow:visible!important}
+.stage-head{
+ margin:18px 2px 14px!important;padding:15px 19px!important;min-height:82px;
+ background:#fff!important;border:1px solid #e2e8f0!important;border-radius:15px!important;
+ box-shadow:0 4px 18px #15213a08!important
+}
+.stage-head h1{font-size:19px!important;font-weight:800!important;color:#172033!important;letter-spacing:-.3px}
+.stage-head p{font-size:11px!important;color:#77849a!important;line-height:1.8}
+.stage-actions{gap:8px!important}
+.stage-actions .btn{padding:9px 15px!important;border-radius:9px!important;font-weight:700!important}
+.stage-actions #nextStep{background:#2563eb!important;border-color:#2563eb!important;box-shadow:0 4px 12px #2563eb30}
+.workarea{
+ display:grid!important;grid-template-columns:minmax(0,1fr) 318px!important;
+ gap:15px!important;padding:0 2px!important;min-height:0!important;
+ overflow:visible!important;align-items:start!important
+}
+.canvas-card{
+ min-height:650px!important;height:auto!important;overflow:hidden!important;
+ background:#fff!important;border:1px solid #dfe6f0!important;border-radius:16px!important;
+ box-shadow:0 8px 28px #15213a0b!important
+}
+.canvas-toolbar{
+ display:flex!important;align-items:center!important;gap:6px!important;
+ padding:9px 11px!important;background:#f8fafd!important;
+ border-bottom:1px solid #e8edf4!important;scrollbar-width:thin
+}
+.canvas-toolbar .btn{
+ border:1px solid #dfe6ef!important;background:#fff!important;color:#475569!important;
+ border-radius:8px!important;padding:8px 10px!important;font-size:10px!important;
+ font-weight:600!important;white-space:nowrap;box-shadow:0 1px 2px #10182808
+}
+.canvas-toolbar .btn:hover{background:#edf4ff!important;border-color:#a8c4f5!important;color:#1d4ed8!important}
+.canvas-toolbar .tool.active{background:#e8f0ff!important;border-color:#8eb4f5!important;
+ color:#1d4ed8!important;box-shadow:inset 0 0 0 1px #c5d9fb!important}
+.canvas-toolbar .btn.danger{color:#b42318!important}
+#viewZoomBar{background:#fff!important}
+.canvas-wrap{
+ min-height:510px!important;padding:22px!important;
+ background-color:#e9eef5!important;
+ background-image:linear-gradient(#d8e1ec55 1px,transparent 1px),
+ linear-gradient(90deg,#d8e1ec55 1px,transparent 1px)!important;
+ background-size:24px 24px!important
+}
+.canvas-wrap canvas{
+ background:#fff!important;border:1px solid #dce4ef!important;
+ border-radius:4px!important;box-shadow:0 12px 35px #17203320!important
+}
+.canvas-footer{
+ min-height:43px!important;align-items:center!important;gap:20px!important;
+ padding:9px 15px!important;background:#fff!important;border-top:1px solid #e8edf4!important;
+ color:#748197!important;font-size:10px!important
+}
+.canvas-footer b{color:#25344d!important;font-weight:800}
+.canvas-footer .pill{background:#eaf1ff!important;color:#2459b1!important;font-weight:700}
+.props{
+ position:sticky;top:88px;height:auto!important;max-height:calc(100dvh - 110px)!important;
+ overflow-y:auto!important;overscroll-behavior:contain;
+ padding:15px!important;background:#fff!important;border:1px solid #dfe6f0!important;
+ border-radius:15px!important;box-shadow:0 8px 28px #15213a0b!important
+}
+.props h3{font-size:14px!important;font-weight:800!important;color:#172033!important;
+ padding:3px 2px 12px!important;margin:0 0 12px!important;border-bottom:1px solid #edf1f6!important}
+.group{padding:0 0 14px!important;margin:0 0 14px!important;border-bottom:1px solid #edf1f6!important}
+.group-title{font-size:11px!important;font-weight:800!important;color:#34445e!important;
+ margin-bottom:10px!important}
+.field{margin-bottom:10px!important}
+.field label{font-size:10px!important;color:#64748b!important;font-weight:600!important}
+.field input:not([type=checkbox]):not([type=range]),.field select,
+.props input:not([type=checkbox]):not([type=range]),.props select{
+ border:1px solid #dce4ef!important;border-radius:8px!important;
+ background:#fbfcfe!important;color:#24324a!important;padding:9px!important
+}
+.field input:focus,.field select:focus,.props input:focus,.props select:focus{
+ outline:2px solid #d5e4ff!important;border-color:#75a2ed!important
+}
+.props .btn{border:1px solid #dce4ef!important;background:#fff!important;
+ color:#34445e!important;border-radius:8px!important;padding:8px 10px!important;font-weight:600!important}
+.props .btn.primary{background:#2563eb!important;border-color:#2563eb!important;color:#fff!important}
+.props .btn.danger{color:#b42318!important}
+.hint{background:#f4f7fb!important;border:1px solid #e7edf5!important;
+ color:#68758a!important;border-radius:9px!important;padding:9px!important;line-height:1.75!important}
+.object-list{max-height:230px!important;gap:6px!important}
+.object-row{min-height:36px!important;border-radius:9px!important;padding:8px 9px!important}
+.color-row{gap:9px!important}
+.swatch{width:27px!important;height:27px!important}
+.bottom{
+ position:relative!important;min-height:34px!important;padding:0 22px!important;
+ background:#fff!important;border-top:1px solid #e1e7ef!important;color:#8591a4!important
+}
+.bottom strong{color:#2563eb!important}
+.toast{z-index:200!important}
+@media(min-width:1351px){
+ .layout{grid-template-columns:270px minmax(0,1fr)!important}
+ .center{padding-left:24px!important;padding-right:24px!important}
+ .workarea{grid-template-columns:minmax(0,1fr) 330px!important;gap:18px!important}
+ .canvas-wrap{min-height:580px!important}
+}
+@media(min-width:761px) and (max-width:1150px){
+ .layout{grid-template-columns:220px minmax(0,1fr)!important}
+ .center{padding:0 12px 18px!important}
+ .workarea{grid-template-columns:minmax(0,1fr) 270px!important;gap:10px!important}
+ .top{flex-wrap:wrap!important}
+ .top-actions{max-width:100%;width:100%;margin:0!important}
+ .nav{top:104px;height:calc(100dvh - 104px)}
+ .props{top:120px}
+}
+@media(max-width:760px){
+ .top{position:relative!important;display:flex!important;flex-wrap:wrap!important;padding:10px 12px!important;gap:8px!important}
+ .brand{min-width:0!important;flex:1}
+ .project-name{width:145px!important;max-width:45vw}
+ .top-actions{width:100%!important;max-width:100%;margin:0!important}
+ .layout{display:flex!important;flex-direction:column!important;min-height:0!important}
+ .nav{position:relative!important;top:auto!important;height:auto!important;width:100%;
+  display:flex!important;overflow-x:auto!important;gap:5px;padding:9px!important}
+ .nav-title{display:none!important}
+ .step{min-width:145px!important;flex:0 0 auto!important;margin:0!important}
+ .center{padding:0 9px 14px!important}
+ .stage-head{margin:10px 0!important;padding:12px!important;gap:8px}
+ .stage-head h1{font-size:16px!important}
+ .stage-actions .btn{padding:8px 10px!important}
+ .workarea{display:flex!important;flex-direction:column!important;gap:10px!important}
+ .canvas-card{width:100%;min-height:470px!important}
+ .canvas-wrap{min-height:370px!important;padding:10px!important}
+ .props{position:relative!important;top:auto!important;width:100%;max-height:none!important}
+ .bottom{overflow-x:auto;white-space:nowrap}
+}
+
 </style></head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo">✳</div><div>خيط 3D<small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><button class="btn" id="samaiLogoBtn">✿ إنشاء شعار السامعي</button><button class="btn" id="repairSamaiTextBtn">تحسين كتابة السامعي</button><button class="btn" id="repairSamaiShapesBtn">إصلاح أشكال الشعار</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
