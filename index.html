@@ -1047,6 +1047,14 @@ const KhaytAgent=Object.freeze({
  showTrace(mode){if(!['compare','paths','source'].includes(mode))throw new Error('وضع العرض غير مسموح');setTraceView(mode);return {mode:traceViewMode,objects:traceObjects.length};},
  async analyzeImage(){if(!traceImageSource)throw new Error('ارفع صورة النقش أولاً؛ لا توجد صورة محمّلة للتحليل.');const result=await runImageTrace();if(!result?.ok)throw new Error(result?.error||'تعذر تحليل الصورة.');return result;},
  async traceImage(file){if(!(file instanceof Blob)||!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('أرسل ملف PNG أو JPG أو WEBP');if(traceImageBusy)throw new Error('عملية التتبع قيد التنفيذ');const im=new Image();const url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('تعذر فتح الصورة'));im.src=url;});S.image=im;traceImageSource=file;$('traceImageBtn').disabled=false;$('imageTraceAction').style.display='block';$('imageImportEmpty').style.display='none';draw();await runImageTrace();return this.status();}finally{URL.revokeObjectURL(url);}},
+ deduplicateTrace(){
+  const seen=new Set(),kept=[],removed=[];
+  const signature=o=>JSON.stringify({tool:o.tool||'unknown',closed:!!o.closed,points:(o.points||[]).map(p=>[Number(p.x).toFixed(3),Number(p.y).toFixed(3)]),holes:(o.holes||[]).map(r=>r.map(p=>[Number(p.x).toFixed(3),Number(p.y).toFixed(3)]))});
+  S.objects.forEach(o=>{if(!o.traceSource){kept.push(o);return}const key=signature(o);if(seen.has(key))removed.push(o);else{seen.add(key);kept.push(o)}});
+  if(!removed.length)return {removed:0,remaining:S.objects.length,traceObjects:traceObjects.length,stitches:S.stitches.length};
+  remember();S.objects=kept;traceObjects=traceObjects.filter(o=>!removed.includes(o));S.selected=-1;S.points=[];recalc();
+  return {removed:removed.length,remaining:S.objects.length,traceObjects:traceObjects.length,stitches:S.stitches.length};
+ },
  inspect(){
   const signatures=new Map(),byTool={},sourceCount=S.objects.filter(o=>o.traceSource).length,manualCount=S.objects.length-sourceCount;
   let duplicateGeometryCount=0,objectStitches=0;
@@ -1231,7 +1239,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
  function hide(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}
  $('khaytAssistantLauncher').onclick=show;$('kaClose').onclick=hide;
  modal.addEventListener('click',e=>{if(e.target===modal)hide()});
- function planLabel(p){switch(p.action){case 'status':return 'قراءة حالة المشروع';case 'inspect':return 'فحص عناصر التصميم وجودة الغرز';case 'go_to_step':return 'الانتقال إلى المرحلة '+p.args.step;case 'set_tool':return 'اختيار أداة '+(toolNames[p.args.tool]||p.args.tool);case 'show_trace':return 'عرض '+({compare:'المقارنة',paths:'المسارات',source:'الصورة الأصلية'}[p.args.mode]||p.args.mode);case 'recalculate':return 'إعادة حساب الغرز';case 'save_project':return 'تنزيل نسخة JSON من المشروع';case 'open_image_import':return 'فتح نافذة استيراد صورة النقش';case 'analyze_image':return 'تحليل الصورة المحمّلة واستخراج مساراتها';default:return 'طلب توضيح';}}
+ function planLabel(p){switch(p.action){case 'status':return 'قراءة حالة المشروع';case 'inspect':return 'فحص عناصر التصميم وجودة الغرز';case 'go_to_step':return 'الانتقال إلى المرحلة '+p.args.step;case 'set_tool':return 'اختيار أداة '+(toolNames[p.args.tool]||p.args.tool);case 'show_trace':return 'عرض '+({compare:'المقارنة',paths:'المسارات',source:'الصورة الأصلية'}[p.args.mode]||p.args.mode);case 'recalculate':return 'إعادة حساب الغرز';case 'save_project':return 'تنزيل نسخة JSON من المشروع';case 'open_image_import':return 'فتح نافذة استيراد صورة النقش';case 'analyze_image':return 'تحليل الصورة المحمّلة واستخراج مساراتها';case 'deduplicate_trace':return 'إزالة نسخ هندسة التتبع المتطابقة فقط';default:return 'طلب توضيح';}}
  function renderPlan(plan){
   pendingPlan=plan;const card=document.createElement('div');card.className='ka-plan';
   const title=document.createElement('strong');title.textContent='الإجراء المقترح: '+planLabel(plan);card.appendChild(title);
@@ -1257,6 +1265,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
     case 'save_project':result=a.saveProject();break;
     case 'open_image_import':result=a.openImageImport();break;
     case 'analyze_image':result=await a.analyzeImage();break;
+    case 'deduplicate_trace':result=a.deduplicateTrace();break;
     default:throw new Error('لم أتعرف على الإجراء. أعد صياغة طلبك.');
    }
    pendingPlan=null;card.remove();
@@ -1265,6 +1274,8 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
    }else if(p.action==='inspect'){
     const objs=result.objects||[],issues=result.qualityIssues||[],tools=Object.entries(result.byTool||{}).map(([k,v])=>k+': '+v).join('، ');
     addMessage('نتيجة الفحص التفصيلي:\nإجمالي العناصر: '+objs.length+'\nعناصر التتبع: '+(result.sourceCount??'غير محدد')+'\nالعناصر اليدوية/الأخرى: '+(result.manualCount??'غير محدد')+'\nالهندسات المتطابقة المكررة: '+(result.duplicateGeometryCount??'غير محدد')+'\nالغرز المجمعة من العناصر: '+(result.objectStitches??'غير محدد')+'\nإجمالي الغرز في المشروع: '+(result.aggregateStitches??result.status?.stitches??0)+'\nتوزيع الأدوات: '+(tools||'غير متاح')+'\nملاحظات الجودة: '+issues.length+'\n'+(issues.slice(0,8).map(x=>'• '+(typeof x==='string'?x:JSON.stringify(x))).join('\n')||'لا توجد ملاحظات مسجلة.'));
+   }else if(p.action==='deduplicate_trace'){
+    addMessage('اكتملت إزالة التكرارات الهندسية المتطابقة فقط.\nالعناصر المكررة المحذوفة: '+result.removed+'\nالعناصر المتبقية: '+result.remaining+'\nعناصر التتبع: '+result.traceObjects+'\nإجمالي الغرز بعد إعادة الحساب: '+result.stitches);
    }else if(p.action==='status'){
     addMessage('حالة خيط 3D:\nالمشروع: '+result.project+'\nالمرحلة الحالية: '+(result.step+1)+'\nعدد العناصر: '+result.objects+'\nعدد الغرز: '+result.stitches+'\nالصورة محملة: '+(result.imageLoaded?'نعم':'لا')+'\nالتتبع قيد التنفيذ: '+(result.traceBusy?'نعم':'لا'));
    }else addMessage('تم تنفيذ الأمر بنجاح.\n'+(p.action==='save_project'?'سيبدأ تنزيل ملف المشروع JSON.':p.action==='go_to_step'?'أصبحت في المرحلة '+p.args.step+'.':p.action==='set_tool'?'الأداة المختارة: '+(toolNames[p.args.tool]||p.args.tool):p.action==='show_trace'?'تم تغيير طريقة عرض الصورة والمسارات.':p.action==='recalculate'?'أعيد حساب الغرز.':p.action==='open_image_import'?'تم فتح نافذة اختيار صورة النقش. اختر صورة PNG أو JPG أو WEBP من جهازك.':'') );
