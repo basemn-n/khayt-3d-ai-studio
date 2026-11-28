@@ -764,103 +764,137 @@ async def health() -> dict[str, Any]:
 
 
 
-def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float) -> dict[str, Any]:
-    """Trace monochrome artwork into editable, unfilled running-stitch paths without AI."""
+def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, prompt: str = "") -> dict[str, Any]:
+    """Convert the uploaded reference itself into editable stitch geometry; never substitute a stock motif."""
     try:
         import cv2
         import numpy as np
     except ImportError as exc:
-        logger.exception("OpenCV is required for deterministic line-art tracing")
-        raise HTTPException(status_code=503, detail="ميزة تتبّع الخطوط تحتاج مكتبة معالجة الصور؛ أعد نشر الخادم بعد تحديث المتطلبات.") from exc
+        logger.exception("OpenCV is required for deterministic image digitizing")
+        raise HTTPException(status_code=503, detail="ميزة تحويل الصورة تحتاج مكتبة معالجة الصور؛ أعد نشر الخادم بعد تحديث المتطلبات.") from exc
 
     image = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         raise HTTPException(status_code=415, detail="تعذر قراءة الصورة. استخدم PNG أو JPG أو WEBP.")
     h, w = image.shape[:2]
     if w < 20 or h < 20:
-        raise HTTPException(status_code=422, detail="أبعاد الصورة صغيرة جداً لتتبّع الخطوط.")
-
+        raise HTTPException(status_code=422, detail="أبعاد الصورة صغيرة جداً للتحويل.")
     if max(h, w) > 1800:
         factor = 1800 / max(h, w)
         image = cv2.resize(image, (max(20, int(w * factor)), max(20, int(h * factor))), interpolation=cv2.INTER_AREA)
         h, w = image.shape[:2]
+
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    # Adaptive threshold retains thin black strokes on white or lightly textured paper.
-    mask = cv2.adaptiveThreshold(
-        gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 9
-    )
+    # Otsu threshold is robust for clean scanned black artwork; adaptive threshold
+    # is blended in to retain fine strokes in unevenly lit photographs.
+    _, otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    adaptive = cv2.adaptiveThreshold(gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, 31, 9)
+    mask = cv2.bitwise_or(otsu, adaptive)
+    # Remove isolated scan noise without erasing small decorative dots.
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
     clean = np.zeros_like(mask)
     for label in range(1, count):
         if stats[label, cv2.CC_STAT_AREA] >= 3:
             clean[labels == label] = 255
-
-    # Bridge only tiny one-pixel breaks in scanned/photographed line art before
-    # skeletonization. A small elliptical kernel avoids broadly merging nearby motifs.
-    bridge_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
-    clean = cv2.morphologyEx(clean, cv2.MORPH_CLOSE, bridge_kernel, iterations=1)
-
     ys, xs = np.where(clean > 0)
     if len(xs) < 30:
-        raise HTTPException(status_code=422, detail="لم أعثر على خطوط داكنة كافية في الصورة.")
+        raise HTTPException(status_code=422, detail="لم أعثر على تفاصيل داكنة كافية. استخدم صورة أوضح بتباين أعلى.")
 
-    # Crop to the drawing and keep its original aspect ratio on the embroidery canvas.
+    # Crop the actual artwork, but preserve its aspect ratio when mapping to the hoop.
     x0, x1 = int(xs.min()), int(xs.max()) + 1
     y0, y1 = int(ys.min()), int(ys.max()) + 1
     drawing = clean[y0:y1, x0:x1]
     dh, dw = drawing.shape
+    scale = float(max(dw, dh))
+    pad = 0.025
 
-    # Morphological skeletonization reduces each outlined pen stroke to a single centerline.
+    def to_point(px: float, py: float) -> dict[str, Any]:
+        return {
+            "x": round(0.5 + ((float(px) - (dw - 1) / 2) / scale) * (1 - 2 * pad), 5),
+            "y": round(0.5 + ((float(py) - (dh - 1) / 2) / scale) * (1 - 2 * pad), 5),
+            "curve": True,
+        }
+
+    objects: list[dict[str, Any]] = []
+    # First preserve filled silhouettes as closed tatami regions.
+    contours, _ = cv2.findContours(drawing, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    contours = sorted(contours, key=cv2.contourArea, reverse=True)
+    for contour in contours:
+        area = float(cv2.contourArea(contour))
+        perimeter = float(cv2.arcLength(contour, True))
+        if area < 10 or perimeter < 14:
+            continue
+        epsilon = max(0.7, perimeter * 0.0018)
+        polygon = cv2.approxPolyDP(contour, epsilon, True).reshape((-1, 2))
+        if len(polygon) < 9:
+            raw = contour.reshape((-1, 2))
+            take = min(24, max(9, len(raw)))
+            indices = np.linspace(0, len(raw) - 1, take).astype(int)
+            polygon = raw[indices]
+        if len(polygon) > 64:
+            indices = np.linspace(0, len(polygon) - 1, 64).astype(int)
+            polygon = polygon[indices]
+        points = [to_point(px, py) for px, py in polygon]
+        unique = {(p["x"], p["y"]) for p in points}
+        if len(unique) < 9:
+            continue
+        objects.append({
+            "name": f"مساحة من الصورة {len(objects) + 1}",
+            "type": "tatami",
+            "points": points,
+            "closed": True,
+            "color": "#171717",
+            "fill": "tatami",
+            "spacing": 0.38,
+            "stitch_length": 2.8,
+            "max_stitch_length": 6.5,
+        })
+        if len(objects) >= 42:
+            break
+
+    # Also extract skeleton centerlines so interior veins, borders and fine ornaments survive.
     work = drawing.copy()
     skeleton = np.zeros_like(work)
     kernel = cv2.getStructuringElement(cv2.MORPH_CROSS, (3, 3))
     for _ in range(max(dw, dh)):
         eroded = cv2.erode(work, kernel)
         opened = cv2.dilate(eroded, kernel)
-        residue = cv2.subtract(work, opened)
-        skeleton = cv2.bitwise_or(skeleton, residue)
+        skeleton = cv2.bitwise_or(skeleton, cv2.subtract(work, opened))
         work = eroded
         if cv2.countNonZero(work) == 0:
             break
 
     yy, xx = np.where(skeleton > 0)
     pixels = set(zip(xx.tolist(), yy.tolist()))
-    if len(pixels) < 20:
-        raise HTTPException(status_code=422, detail="تعذر استخراج خطوط متصلة من الصورة.")
-
     offsets = [(-1,-1),(0,-1),(1,-1),(-1,0),(1,0),(-1,1),(0,1),(1,1)]
     adjacency: dict[tuple[int,int], list[tuple[int,int]]] = {}
-    for p in pixels:
-        x, y = p
-        ns = []
+    for px, py in pixels:
+        neighbors = []
         for dx, dy in offsets:
-            q = (x + dx, y + dy)
+            q = (px + dx, py + dy)
             if q not in pixels:
                 continue
-            # Avoid counting a diagonal shortcut when an orthogonal connection exists.
-            if dx and dy and ((x + dx, y) in pixels or (x, y + dy) in pixels):
+            if dx and dy and ((px + dx, py) in pixels or (px, py + dy) in pixels):
                 continue
-            ns.append(q)
-        adjacency[p] = ns
+            neighbors.append(q)
+        adjacency[(px, py)] = neighbors
 
     visited: set[tuple[tuple[int,int], tuple[int,int]]] = set()
     paths: list[list[tuple[int,int]]] = []
-
     def edge(a: tuple[int,int], b: tuple[int,int]) -> tuple[tuple[int,int], tuple[int,int]]:
         return (a, b) if a <= b else (b, a)
 
-    # Start at endpoints and junctions, splitting paths at branch points.
-    for start, neighbors in adjacency.items():
+    for node, neighbors in adjacency.items():
         if len(neighbors) == 2:
             continue
         for nxt in neighbors:
-            first_edge = edge(start, nxt)
-            if first_edge in visited:
+            first = edge(node, nxt)
+            if first in visited:
                 continue
-            visited.add(first_edge)
-            path = [start, nxt]
-            prev, cur = start, nxt
-            while len(adjacency[cur]) == 2:
+            visited.add(first)
+            path = [node, nxt]
+            prev, cur = node, nxt
+            while len(adjacency.get(cur, [])) == 2:
                 candidates = [q for q in adjacency[cur] if q != prev and edge(cur, q) not in visited]
                 if not candidates:
                     break
@@ -871,81 +905,78 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float) ->
             if len(path) >= 8:
                 paths.append(path)
 
-    # Also collect closed loops, which have no endpoints or junctions.
-    for start, neighbors in adjacency.items():
+    for node, neighbors in adjacency.items():
         for nxt in neighbors:
-            if edge(start, nxt) in visited:
+            if edge(node, nxt) in visited:
                 continue
-            visited.add(edge(start, nxt))
-            path = [start, nxt]
-            prev, cur = start, nxt
+            visited.add(edge(node, nxt))
+            path = [node, nxt]
+            prev, cur = node, nxt
             while True:
-                candidates = [q for q in adjacency[cur] if q != prev and edge(cur, q) not in visited]
+                candidates = [q for q in adjacency.get(cur, []) if q != prev and edge(cur, q) not in visited]
                 if not candidates:
                     break
                 q = candidates[0]
                 visited.add(edge(cur, q))
                 path.append(q)
                 prev, cur = cur, q
-                if cur == start:
+                if cur == node:
                     break
             if len(path) >= 8:
                 paths.append(path)
 
-    objects: list[dict[str, Any]] = []
-    pad = 0.025
-    scale = max(dw, dh)
-    for index, path in enumerate(paths, start=1):
+    for path in sorted(paths, key=len, reverse=True):
+        if len(objects) >= 80:
+            break
         pts = np.asarray(path, dtype=np.float32).reshape((-1, 1, 2))
-        perimeter = cv2.arcLength(pts, False)
-        if perimeter < 18:
+        if cv2.arcLength(pts, False) < 12:
             continue
         simplified = cv2.approxPolyDP(pts, max(0.8, scale * 0.0015), False).reshape((-1, 2))
         if len(simplified) < 4:
-            # Keep enough centerline points for a smooth stitch path.
             indices = np.linspace(0, len(path) - 1, min(8, len(path))).astype(int)
             simplified = np.asarray([path[i] for i in indices], dtype=np.float32)
-        if len(simplified) > 96:
-            indices = np.linspace(0, len(simplified) - 1, 96).astype(int)
+        if len(simplified) > 64:
+            indices = np.linspace(0, len(simplified) - 1, 64).astype(int)
             simplified = simplified[indices]
-        points = []
-        for px, py in simplified:
-            nx = 0.5 + ((float(px) - (dw - 1) / 2) / scale) * (1 - 2 * pad)
-            ny = 0.5 + ((float(py) - (dh - 1) / 2) / scale) * (1 - 2 * pad)
-            points.append({"x": round(nx, 5), "y": round(ny, 5), "curve": True})
-        if len(points) >= 4:
-            objects.append({
-                "name": f"خط مرسوم {len(objects) + 1}",
-                "type": "run",
-                "points": points,
-                "closed": False,
-                "color": "#000000",
-                "fill": "run",
-                "spacing": 0.45,
-                "stitch_length": 2.5,
-                "max_stitch_length": 5,
-                "angle": 0,
-            })
+        points = [to_point(px, py) for px, py in simplified]
+        if len({(p["x"], p["y"]) for p in points}) < 4:
+            continue
+        objects.append({
+            "name": f"تفصيل خطي من الصورة {len(objects) + 1}",
+            "type": "run",
+            "points": points,
+            "closed": False,
+            "color": "#171717",
+            "fill": "run",
+            "spacing": 0.4,
+            "stitch_length": 2.2,
+            "max_stitch_length": 5,
+        })
 
     if len(objects) < 3:
-        raise HTTPException(status_code=422, detail="الصورة لم تنتج ثلاثة مسارات خطية واضحة على الأقل. استخدم صورة أوضح بخلفية بيضاء وخطوط داكنة.")
-    if len(objects) > 80:
-        objects = sorted(objects, key=lambda item: len(item["points"]), reverse=True)[:80]
-
+        raise HTTPException(status_code=422, detail="لم تُستخرج هندسة كافية من الصورة. لم نستبدلها بتصميم جاهز؛ جرّب صورة أوضح أو قصّ الخلفية.")
     traced = normalize_design(
-        {"summary": "تم تتبّع خطوط الصورة آلياً دون استخدام Cloudflare AI. المسارات غرزة جارية سوداء بلا تعبئة؛ راجع المسارات قبل الإنتاج.", "objects": objects},
+        {
+            "summary": "تحويل مباشر للصورة المرجعية إلى مناطق تعبئة ومسارات خطية قابلة للتحرير. الصورة هي مصدر الهندسة؛ الوصف الإضافي توجيه فقط ولا يستبدل عناصر المرجع.",
+            "objects": objects,
+        },
         width_mm, height_mm
     )
-    traced["model"] = "OpenCV deterministic line tracing"
-    traced["provider"] = "Khayt built-in image tracing"
-    traced["generation_mode"] = "image_trace"
+    traced["model"] = "Khayt image-to-stitch vector tracing"
+    traced["provider"] = "Khayt built-in image digitizer"
+    traced["generation_mode"] = "image_to_stitch"
     traced["trace_info"] = {
         "source_width_px": w,
         "source_height_px": h,
-        "paths": len(traced["objects"]),
-        "stitch_type": "run",
-        "filled_areas": False,
+        "cropped_width_px": dw,
+        "cropped_height_px": dh,
+        "objects": len(traced["objects"]),
+        "filled_areas": sum(1 for item in traced["objects"] if item["closed"]),
+        "line_paths": sum(1 for item in traced["objects"] if not item["closed"]),
+        "source_preserved": True,
     }
+    if prompt:
+        traced["description_note"] = prompt[:500]
     return traced
 
 
