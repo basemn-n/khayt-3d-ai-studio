@@ -1627,10 +1627,13 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
     image_intent = re.search(r"(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح).{0,35}(صورة|الصورة|نقش|النقش)|(صورة|الصورة|نقش|النقش).{0,35}(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح)", request.message)
     if image_intent:
         return {"ok": True, "plan": {"action": "open_image_import", "args": {}, "explanation": "فتح المرحلة الثانية ونافذة اختيار صورة النقش من جهازك. لن يتم اختيار أي أداة رسم.", "requires_confirmation": True}}
+    analyze_intent = re.search(r"(حلل|تحليل|افحص|فحص|تتبع|مسح).{0,35}(الصورة|صورة|النقش)|(الصورة|صورة|النقش).{0,35}(حلل|تحليل|افحص|فحص|تتبع|مسح)", request.message)
+    if analyze_intent:
+        return {"ok": True, "plan": {"action": "analyze_image", "args": {}, "explanation": "تحليل الصورة المرجعية المحمّلة حالياً واستخراج المسارات الهندسية منها. لن تُستبدل الصورة أو يُنشأ نقش تخميني.", "requires_confirmation": True}}
     system_prompt = (
         "أنت مساعد تشغيل داخل برنامج خيط 3D للتطريز. حلل طلب المستخدم وأعد JSON فقط. "
         "لا تقترح إنشاء أو حذف أو تعديل هندسة التصميم ولا تشغيل أي كود. "
-        "الأوامر المسموحة action: status, inspect, go_to_step, set_tool, show_trace, recalculate, save_project, help. "
+        "الأوامر المسموحة action: status, inspect, go_to_step, set_tool, show_trace, recalculate, save_project, analyze_image, help. "
         "go_to_step args.step رقم المرحلة من 1 إلى 10. "
         "set_tool args.tool واحد من select,nodes,fusion,complex,inputA,inputB,inputC,run,triple,motifLine,backstitch,satinWide,applique,circle,star,ring,erase. "
         "show_trace args.mode واحد من compare,paths,source. "
@@ -1665,7 +1668,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
         if not isinstance(plan, dict):
             raise HTTPException(status_code=502, detail="لم يرجع المساعد أمراً مفهوماً. أعد صياغة طلبك.")
         action = str(plan.get("action", "help"))
-        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "help"}
+        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image", "help"}
         if action not in allowed:
             action = "help"
         args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
@@ -1690,7 +1693,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
                 args = {"mode": args["mode"]}
         else:
             args = {}
-        needs_confirmation = action in {"go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import"}
+        needs_confirmation = action in {"go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image"}
         return {
             "ok": True,
             "plan": {
