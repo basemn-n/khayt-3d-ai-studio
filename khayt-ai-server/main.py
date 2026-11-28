@@ -922,7 +922,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                     label_objects.append((area_px, {
                         "name": "خط زخرفي",
                         "type": "run", "points": points, "closed": False,
-                        "color": colour, "fill": "run", "spacing": 0.4,
+                        "color": "#171717", "fill": "run", "spacing": 0.4,
                         "stitch_length": 2.2, "max_stitch_length": 5,
                     }))
                 else:
@@ -1003,7 +1003,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         raise HTTPException(status_code=422, detail="لم تُستخرج مناطق ومسارات كافية من الصورة. لم نستبدلها بنقش جاهز؛ استخدم صورة أوضح أو أزل الخلفية.")
     traced = normalize_design(
         {
-            "summary": "تحويل أولي متعدد الألوان للصورة المرجعية إلى مناطق تعبئة ومسارات قابلة للتحرير. راجع الصورة الأصلية ومعاينة الغرز قبل الاعتماد.",
+            "summary": "تتبع أحادي اللون لشكل النقش من الصورة المرجعية، مع تحويل المناطق إلى تعبئة ومسارات قابلة للتحرير. راجع الصورة الأصلية ومعاينة الغرز قبل الاعتماد.",
             "objects": objects,
         },
         width_mm, height_mm
@@ -1030,9 +1030,9 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "preserved_holes": preserved_hole_count,
         "source_preserved": False,
         "quality_note": (
-            "تم فصل ألوان الصورة وتتبع المناطق المتصلة، لكن هذه ليست مطابقة مضمونة للصورة: "
-            "قد لا تتحول الثقوب الداخلية إلى حدود تعبئة مستقلة، وقد تُسقط المكونات الصغيرة أو المعقدة. "
-            "قارن كل لون وتفصيل بالصورة الأصلية قبل الاعتماد."
+            "تم تحويل الصورة إلى تباين أحادي اللون وتتبع الحدود الهندسية بدلاً من تقسيم ألوان الخيط: "
+            "تم نقل الفتحات الداخلية المكتشفة إلى هندسة التعبئة لاستثنائها من الغرز؛ وقد تفقد بعض التفاصيل الدقيقة أو منخفضة التباين. "
+            "قارن شكل النقش وتفاصيله بالصورة الأصلية قبل الاعتماد."
             + (
                 f" عُثر على {candidate_components} منطقة مرشحة، وتم الاحتفاظ بـ{len(traced['objects'])} منطقة موزعة على {len(colour_regions)} ألوان؛ "
                 f"لم تدخل {truncated_components} منطقة في حد العناصر الحالي."
