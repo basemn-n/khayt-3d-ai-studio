@@ -1623,6 +1623,10 @@ class AssistantInterpretRequest(BaseModel):
 @app.post("/api/assistant/interpret")
 async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, Any]:
     """Translate Arabic instructions into a small, allow-listed Khayt UI action."""
+    # Deterministic image-import routing prevents confusion with drawing tools.
+    image_intent = re.search(r"(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح).{0,35}(صورة|الصورة|نقش|النقش)|(صورة|الصورة|نقش|النقش).{0,35}(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح)", request.message)
+    if image_intent:
+        return {"ok": True, "plan": {"action": "open_image_import", "args": {}, "explanation": "فتح المرحلة الثانية ونافذة اختيار صورة النقش من جهازك. لن يتم اختيار أي أداة رسم.", "requires_confirmation": True}}
     system_prompt = (
         "أنت مساعد تشغيل داخل برنامج خيط 3D للتطريز. حلل طلب المستخدم وأعد JSON فقط. "
         "لا تقترح إنشاء أو حذف أو تعديل هندسة التصميم ولا تشغيل أي كود. "
@@ -1661,7 +1665,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
         if not isinstance(plan, dict):
             raise HTTPException(status_code=502, detail="لم يرجع المساعد أمراً مفهوماً. أعد صياغة طلبك.")
         action = str(plan.get("action", "help"))
-        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "help"}
+        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "help"}
         if action not in allowed:
             action = "help"
         args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
@@ -1686,7 +1690,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
                 args = {"mode": args["mode"]}
         else:
             args = {}
-        needs_confirmation = action in {"go_to_step", "set_tool", "show_trace", "recalculate", "save_project"}
+        needs_confirmation = action in {"go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import"}
         return {
             "ok": True,
             "plan": {
