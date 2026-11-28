@@ -796,7 +796,7 @@ async function khaytAgentPoll(){
    await fetch(KHAYT_AGENT_API+'/api/agent/commands/result',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser_id:code,command_id:command.id,ok,result:result&&typeof result==='object'?result:{value:result},error})});
   }
  }catch(e){console.warn('Khayt remote control:',e)}
- finally{khaytAgentPolling=false;if(khaytAgentPairCode())khaytAgentPollTimer=setTimeout(khaytAgentPoll,400)}
+ finally{khaytAgentPolling=false;if(khaytAgentPairCode())khaytAgentPollTimer=setTimeout(khaytAgentPoll,900)}
 }
 khaytAgentConnectBtn.addEventListener('click',async()=>{
  const current=khaytAgentPairCode();
