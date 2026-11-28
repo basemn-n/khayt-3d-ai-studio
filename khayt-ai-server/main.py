@@ -991,6 +991,11 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             "تم فصل ألوان الصورة وتتبع المناطق المتصلة، لكن هذه ليست مطابقة مضمونة للصورة: "
             "قد لا تتحول الثقوب الداخلية إلى حدود تعبئة مستقلة، وقد تُسقط المكونات الصغيرة أو المعقدة. "
             "قارن كل لون وتفصيل بالصورة الأصلية قبل الاعتماد."
+            + (
+                f" عُثر على {candidate_components} منطقة مرشحة، وتم الاحتفاظ بـ{len(traced['objects'])} منطقة موزعة على {len(colour_regions)} ألوان؛ "
+                f"لم تدخل {truncated_components} منطقة في حد العناصر الحالي."
+                if truncated_components else ""
+            )
         ),
     }
     return traced
