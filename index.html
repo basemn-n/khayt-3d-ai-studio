@@ -1243,13 +1243,13 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
    }
    pendingPlan=null;card.remove();
    if(p.action==='analyze_image'){
-    addMessage('اكتمل تحليل الصورة واستخراج المسارات.\\nعدد الكائنات المستخرجة: '+result.objects+'\\nعدد الغرز المحسوبة: '+result.stitches+'\\n'+result.summary);
+    addMessage('اكتمل تحليل الصورة واستخراج المسارات.\nعدد الكائنات المستخرجة: '+result.objects+'\nعدد الغرز المحسوبة: '+result.stitches+'\n'+result.summary);
    }else if(p.action==='inspect'){
     const objs=result.objects||[],issues=result.qualityIssues||[];
     addMessage('نتيجة الفحص:\nعدد العناصر: '+objs.length+'\nعدد الغرز: '+(result.status?.stitches??0)+'\nملاحظات الجودة: '+issues.length+'\n'+(issues.slice(0,8).map(x=>'• '+(typeof x==='string'?x:JSON.stringify(x))).join('\n')||'لا توجد ملاحظات مسجلة.'));
    }else if(p.action==='status'){
     addMessage('حالة خيط 3D:\nالمشروع: '+result.project+'\nالمرحلة الحالية: '+(result.step+1)+'\nعدد العناصر: '+result.objects+'\nعدد الغرز: '+result.stitches+'\nالصورة محملة: '+(result.imageLoaded?'نعم':'لا')+'\nالتتبع قيد التنفيذ: '+(result.traceBusy?'نعم':'لا'));
-   }else addMessage('تم تنفيذ الأمر بنجاح.\n'+(p.action==='save_project'?'سيبدأ تنزيل ملف المشروع JSON.':p.action==='go_to_step'?'أصبحت في المرحلة '+p.args.step+'.':p.action==='set_tool'?'الأداة المختارة: '+(toolNames[p.args.tool]||p.args.tool):p.action==='show_trace'?'تم تغيير طريقة عرض الصورة والمسارات.':p.action==='recalculate'?'أعيد حساب الغرز.':p.action==='open_image_import'?'تم فتح نافذة اختيار صورة النقش. اختر صورة PNG أو JPG أو WEBP من جهازك.':p.action==='analyze_image'?'':'') );
+   }else addMessage('تم تنفيذ الأمر بنجاح.\n'+(p.action==='save_project'?'سيبدأ تنزيل ملف المشروع JSON.':p.action==='go_to_step'?'أصبحت في المرحلة '+p.args.step+'.':p.action==='set_tool'?'الأداة المختارة: '+(toolNames[p.args.tool]||p.args.tool):p.action==='show_trace'?'تم تغيير طريقة عرض الصورة والمسارات.':p.action==='recalculate'?'أعيد حساب الغرز.':p.action==='open_image_import'?'تم فتح نافذة اختيار صورة النقش. اختر صورة PNG أو JPG أو WEBP من جهازك.':'') );
   }catch(e){addMessage('تعذر تنفيذ الأمر: '+(e.message||e));buttons.forEach(b=>b.disabled=false)}
  }
  async function submit(){
