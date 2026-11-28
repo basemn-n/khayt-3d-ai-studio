@@ -787,13 +787,13 @@ async def health() -> dict[str, Any]:
 
 
 def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, prompt: str = "") -> dict[str, Any]:
-    """Segment the uploaded artwork by its actual palette and trace each connected region."""
+    """Turn the uploaded reference into monochrome editable regions and centerline paths."""
     try:
         import cv2
         import numpy as np
     except ImportError as exc:
         logger.exception("OpenCV is required for deterministic image digitizing")
-        raise HTTPException(status_code=503, detail="ميزة تحويل الصورة تحتاج مكتبة معالجة الصور؛ أعد نشر الخادم بعد تحديث المتطلبات.") from exc
+        raise HTTPException(status_code=503, detail="ميزة تحويل الصورة تحتاج مكتبة معالجة الصور.") from exc
 
     image = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_COLOR)
     if image is None:
@@ -801,44 +801,34 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     original_h, original_w = image.shape[:2]
     if min(original_w, original_h) < 20:
         raise HTTPException(status_code=422, detail="أبعاد الصورة صغيرة جداً للتحويل.")
-    if max(original_h, original_w) > 1200:
-        factor = 1200 / max(original_h, original_w)
+    if max(original_h, original_w) > 1600:
+        factor = 1600 / max(original_h, original_w)
         image = cv2.resize(image, (max(20, int(original_w * factor)), max(20, int(original_h * factor))), interpolation=cv2.INTER_AREA)
     h, w = image.shape[:2]
-    # Geometry, not thread palette, drives the image trace.
+
+    # Ignore thread colours: use luminance only and make every resulting object black.
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    image = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+    gray = cv2.bilateralFilter(gray, 5, 35, 35)
+    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
+    border = np.concatenate((binary[0, :], binary[-1, :], binary[:, 0], binary[:, -1]))
+    if np.mean(border > 0) > 0.5:
+        binary = cv2.bitwise_not(binary)
 
-    # Quantize two luminance classes only.
-    # K-means is run on a deterministic sample, then every pixel is assigned to
-    # its nearest palette colour.
-    pixels = image.reshape((-1, 3)).astype(np.float32)
-    sample = pixels[::max(1, len(pixels) // 180000)]
-    criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 35, 0.7)
-    cv2.setRNGSeed(17)
-    k = 2
-    k = min(k, len(np.unique(sample, axis=0)))
-    if k < 2:
-        raise HTTPException(status_code=422, detail="الصورة لا تحتوي تبايناً لونياً كافياً لاستخراج النقش.")
-    _, _, centers = cv2.kmeans(sample, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS)
-    centers = centers.astype(np.float32)
-    distances = ((pixels[:, None, :] - centers[None, :, :]) ** 2).sum(axis=2)
-    labels = np.argmin(distances, axis=1).reshape((h, w)).astype(np.uint8)
+    # Remove isolated sensor specks only; do not close or merge neighboring artwork.
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
+    clean = np.zeros_like(binary)
+    for component_id in range(1, count):
+        if int(stats[component_id, cv2.CC_STAT_AREA]) >= 3:
+            clean[labels == component_id] = 255
+    binary = clean
+    ys, xs = np.where(binary > 0)
+    if len(xs) < 20:
+        raise HTTPException(status_code=422, detail="لم أعثر على خطوط واضحة في الصورة. استخدم صورة أوضح وخلفية أبسط.")
 
-    # The most common palette class touching the image border is treated as
-    # background. Other classes retain their own thread colour.
-    border = np.concatenate((labels[0, :], labels[-1, :], labels[:, 0], labels[:, -1]))
-    border_counts = np.bincount(border, minlength=k)
-    background_label = int(np.argmax(border_counts))
-    foreground = labels != background_label
-    if int(np.count_nonzero(foreground)) < 30:
-        raise HTTPException(status_code=422, detail="لم أعثر على زخرفة واضحة منفصلة عن الخلفية. جرّب صورة بتباين أعلى.")
-
-    ys, xs = np.where(foreground)
     x0, x1 = int(xs.min()), int(xs.max()) + 1
     y0, y1 = int(ys.min()), int(ys.max()) + 1
-    labels = labels[y0:y1, x0:x1]
-    dh, dw = labels.shape
+    binary = binary[y0:y1, x0:x1]
+    dh, dw = binary.shape
     scale = float(max(dw, dh))
     pad = 0.025
 
@@ -849,195 +839,231 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             "curve": True,
         }
 
-    def palette_hex(label: int) -> str:
-        b, g, r = [int(max(0, min(255, v))) for v in centers[label]]
-        return f"#{r:02X}{g:02X}{b:02X}"
+    def sample_path(points: Any, limit: int = 100, minimum: int = 4) -> Any:
+        arr = np.asarray(points, dtype=np.float32).reshape((-1, 2))
+        if len(arr) < minimum:
+            return arr
+        if len(arr) <= limit:
+            return arr
+        distances = np.linalg.norm(np.diff(arr, axis=0), axis=1)
+        cumulative = np.concatenate(([0.0], np.cumsum(distances)))
+        if cumulative[-1] <= 0:
+            return arr[:limit]
+        targets = np.linspace(0, cumulative[-1], limit)
+        return np.column_stack((
+            np.interp(targets, cumulative, arr[:, 0]),
+            np.interp(targets, cumulative, arr[:, 1]),
+        ))
 
-    objects_by_label: dict[int, list[tuple[int, dict[str, Any]]]] = {}
-    foreground_labels: list[int] = []
-    candidate_components = 0
+    def skeletonize(mask: Any) -> Any:
+        skel = (mask > 0).astype(np.uint8)
+        changed = True
+        while changed:
+            changed = False
+            for phase in (0, 1):
+                p = np.pad(skel, 1)
+                p2, p3, p4 = p[:-2, 1:-1], p[:-2, 2:], p[1:-1, 2:]
+                p5, p6, p7 = p[2:, 2:], p[2:, 1:-1], p[2:, :-2]
+                p8, p9 = p[1:-1, :-2], p[:-2, :-2]
+                neighbors = p2+p3+p4+p5+p6+p7+p8+p9
+                transitions = (
+                    ((p2 == 0) & (p3 == 1)).astype(np.uint8) +
+                    ((p3 == 0) & (p4 == 1)).astype(np.uint8) +
+                    ((p4 == 0) & (p5 == 1)).astype(np.uint8) +
+                    ((p5 == 0) & (p6 == 1)).astype(np.uint8) +
+                    ((p6 == 0) & (p7 == 1)).astype(np.uint8) +
+                    ((p7 == 0) & (p8 == 1)).astype(np.uint8) +
+                    ((p8 == 0) & (p9 == 1)).astype(np.uint8) +
+                    ((p9 == 0) & (p2 == 1)).astype(np.uint8)
+                )
+                if phase == 0:
+                    cond_a = p2*p4*p6 == 0
+                    cond_b = p4*p6*p8 == 0
+                else:
+                    cond_a = p2*p4*p8 == 0
+                    cond_b = p2*p6*p8 == 0
+                remove = (skel == 1) & (neighbors >= 2) & (neighbors <= 6) & (transitions == 1) & cond_a & cond_b
+                if np.any(remove):
+                    skel[remove] = 0
+                    changed = True
+        return skel
+
+    def skeleton_paths(mask: Any) -> list[Any]:
+        skel = skeletonize(mask)
+        coords = {tuple(p) for p in np.argwhere(skel > 0)}
+        if not coords:
+            return []
+        neighbors = {}
+        for y, x in coords:
+            neighbors[(y, x)] = [
+                (y+dy, x+dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                if (dy or dx) and (y+dy, x+dx) in coords
+            ]
+        visited = set()
+        paths = []
+
+        def walk(start: Any, nxt: Any) -> list[Any]:
+            path = [start, nxt]
+            visited.add(tuple(sorted((start, nxt))))
+            previous, current = start, nxt
+            while len(neighbors[current]) == 2:
+                options = [p for p in neighbors[current] if p != previous]
+                if not options:
+                    break
+                following = options[0]
+                edge = tuple(sorted((current, following)))
+                if edge in visited:
+                    break
+                visited.add(edge)
+                path.append(following)
+                previous, current = current, following
+            return path
+
+        nodes = [p for p in coords if len(neighbors[p]) != 2]
+        for node in nodes:
+            for nxt in neighbors[node]:
+                edge = tuple(sorted((node, nxt)))
+                if edge not in visited:
+                    path = walk(node, nxt)
+                    if len(path) >= 5:
+                        paths.append(np.asarray([(p[1], p[0]) for p in path], dtype=np.float32))
+        # Closed loops have no endpoints; trace any remaining unvisited edges.
+        for node in list(coords):
+            for nxt in neighbors[node]:
+                edge = tuple(sorted((node, nxt)))
+                if edge not in visited:
+                    path = walk(node, nxt)
+                    if len(path) >= 8:
+                        paths.append(np.asarray([(p[1], p[0]) for p in path], dtype=np.float32))
+        return paths
+
+    objects: list[dict[str, Any]] = []
     rejected = 0
-    hole_count = 0
-    preserved_hole_count = 0
-    colour_regions: dict[str, int] = {}
+    detected_holes = 0
+    preserved_holes = 0
+    skeleton_path_count = 0
+    component_count, component_labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
 
-    # Process each foreground colour independently so adjacent petals/stripes
-    # of different colours do not collapse into one monochrome silhouette.
-    for label in range(k):
-        if label == background_label:
+    for component_id in range(1, component_count):
+        area_px = int(stats[component_id, cv2.CC_STAT_AREA])
+        if area_px < 3:
             continue
-        colour_mask = np.where(labels == label, 255, 0).astype(np.uint8)
-        # Close only one-pixel scan gaps; do not dilate the artwork broadly.
-        colour_mask = cv2.morphologyEx(
-            colour_mask, cv2.MORPH_CLOSE,
-            cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
-        )
-        component_count, component_labels, stats, _ = cv2.connectedComponentsWithStats(colour_mask, 8)
-        colour = palette_hex(label)
-        foreground_labels.append(label)
-        label_objects: list[tuple[int, dict[str, Any]]] = []
+        component = np.where(component_labels == component_id, 255, 0).astype(np.uint8)
+        distance = cv2.distanceTransform(component, cv2.DIST_L2, 5)
+        max_width = float(distance.max() * 2.0)
+        contours, hierarchy = cv2.findContours(component, cv2.RETR_TREE, cv2.CHAIN_APPROX_NONE)
+        if hierarchy is None or not contours:
+            rejected += 1
+            continue
+        hierarchy = hierarchy[0]
 
-        for component_id in range(1, component_count):
-            area_px = int(stats[component_id, cv2.CC_STAT_AREA])
-            if area_px < 9:
-                rejected += 1
-                continue
-            component = np.where(component_labels == component_id, 255, 0).astype(np.uint8)
-            contours, hierarchy = cv2.findContours(component, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_NONE)
-            if hierarchy is None or not contours:
-                rejected += 1
-                continue
-            hierarchy = hierarchy[0]
-            hole_count += sum(1 for entry in hierarchy if entry[3] >= 0)
-            outer_indices = [i for i, entry in enumerate(hierarchy) if entry[3] < 0]
-            for contour_index in outer_indices:
-                contour = contours[contour_index]
-                perimeter = float(cv2.arcLength(contour, True))
-                contour_area = float(cv2.contourArea(contour))
-                if perimeter < 12:
+        # Narrow strokes become centerline RUN paths, not two outline edges.
+        if max_width <= 6.0:
+            paths = skeleton_paths(component)
+            for path in paths:
+                path = sample_path(path, 100, 4)
+                points = [to_point(px, py) for px, py in path]
+                if len({(p["x"], p["y"]) for p in points}) < 4:
                     rejected += 1
                     continue
-                x, y, bw, bh = cv2.boundingRect(contour)
-                fill_ratio = contour_area / max(1.0, float(bw * bh))
-                is_linework = (max(bw, bh) / max(1.0, min(bw, bh)) >= 7.0 and fill_ratio < 0.42) or (fill_ratio < 0.12)
-                epsilon = max(0.55, perimeter * 0.0015)
-                simplified = cv2.approxPolyDP(contour, epsilon, True).reshape((-1, 2))
+                objects.append({
+                    "name": f"مسار مرسوم {len(objects)+1}", "type": "run",
+                    "points": points, "closed": False, "color": "#000000",
+                    "fill": "run", "spacing": 0.4, "stitch_length": 2.2,
+                    "max_stitch_length": 5.0,
+                })
+                skeleton_path_count += 1
+            if not paths:
+                rejected += 1
+            continue
 
-                if is_linework:
-                    # A thin component is represented as an editable running path.
-                    path = simplified
-                    if len(path) > 1 and np.linalg.norm(path[0] - path[-1]) < 2.0:
-                        path = path[:-1]
-                    if len(path) < 4:
-                        raw = contour.reshape((-1, 2))
-                        take = min(32, max(4, len(raw) - 1))
-                        indices = np.linspace(0, max(0, len(raw) - 2), take).astype(int)
-                        path = raw[indices]
-                    if len(path) > 100:
-                        path = path[np.linspace(0, len(path) - 1, 100).astype(int)]
-                    points = [to_point(px, py) for px, py in path]
-                    if len({(p["x"], p["y"]) for p in points}) < 4:
-                        rejected += 1
-                        continue
-                    label_objects.append((area_px, {
-                        "name": "خط زخرفي",
-                        "type": "run", "points": points, "closed": False,
-                        "color": "#171717", "fill": "run", "spacing": 0.4,
-                        "stitch_length": 2.2, "max_stitch_length": 5,
-                    }))
-                else:
-                    polygon = simplified
-                    if len(polygon) < 9:
-                        raw = contour.reshape((-1, 2))
-                        take = min(36, max(9, len(raw)))
-                        polygon = raw[np.linspace(0, len(raw) - 1, take).astype(int)]
-                    if len(polygon) > 100:
-                        polygon = polygon[np.linspace(0, len(polygon) - 1, 100).astype(int)]
-                    points = [to_point(px, py) for px, py in polygon]
-                    # Validate the exact rounded coordinates that normalize_design will receive.
-                    # Very small contours can survive pixel filtering but collapse after mapping
-                    # into the normalized embroidery workspace; reject only that component rather
-                    # than aborting the entire image conversion.
-                    normalized_area = abs(sum(
-                        points[i]["x"] * points[(i + 1) % len(points)]["y"]
-                        - points[(i + 1) % len(points)]["x"] * points[i]["y"]
-                        for i in range(len(points))
-                    ) / 2) if len(points) >= 3 else 0.0
-                    if (
-                        len({(p["x"], p["y"]) for p in points}) < 9
-                        or normalized_area < 0.00005
-                        or polygon_has_self_intersection(points)
-                    ):
-                        # Do not replace detailed geometry with a convex hull or invent a fill.
-                        # Keep the rest of the source artwork and report this rejected component.
-                        rejected += 1
-                        continue
-                    holes = []
-                    child_index = int(hierarchy[contour_index][2])
-                    while child_index >= 0:
-                        hole_contour = contours[child_index]
-                        if abs(float(cv2.contourArea(hole_contour))) >= 4:
-                            hole_raw = cv2.approxPolyDP(hole_contour, max(0.4, float(cv2.arcLength(hole_contour, True)) * 0.001), True).reshape((-1, 2))
-                            if len(hole_raw) < 9:
-                                hole_raw = hole_contour.reshape((-1, 2))
-                            if len(hole_raw) > 100:
-                                hole_raw = hole_raw[np.linspace(0, len(hole_raw) - 1, 100).astype(int)]
-                            hole_points = [to_point(px, py) for px, py in hole_raw]
-                            if len(hole_points) >= 9 and not polygon_has_self_intersection(hole_points):
-                                holes.append(hole_points)
-                                preserved_hole_count += 1
-                        child_index = int(hierarchy[child_index][0])
-                    label_objects.append((area_px, {
-                        "name": "منطقة نقش مع فتحات داخلية" if holes else "منطقة نقش",
-                        "type": "tatami", "points": points, "holes": holes, "closed": True,
-                        "color": "#171717", "fill": "tatami", "spacing": 0.38,
-                        "stitch_length": 2.8, "max_stitch_length": 6.5,
-                    }))
-
-        # Keep the strongest 250 candidates per luminance class while processing all
-        # colours. The final global limit is applied fairly across palette classes.
-        candidate_components += len(label_objects)
-        objects_by_label[label] = sorted(
-            label_objects, key=lambda item: item[0], reverse=True
-        )[:250]
-    objects: list[dict[str, Any]] = []
-    # Round-robin by palette class prevents a noisy/high-fragmentation colour from
-    # consuming the entire 250-object budget before other thread colours are visited.
-    for rank in range(250):
-        for label in foreground_labels:
-            candidates = objects_by_label.get(label, [])
-            if rank >= len(candidates) or len(objects) >= 250:
+        # Keep every contour level: even depths are filled islands, odd depths are holes.
+        for contour_index, contour in enumerate(contours):
+            depth = 0
+            parent = int(hierarchy[contour_index][3])
+            while parent >= 0:
+                depth += 1
+                parent = int(hierarchy[parent][3])
+            if depth % 2:
+                detected_holes += 1
                 continue
-            item = candidates[rank][1]
-            item["name"] = (
-                f"خط زخرفي {len(objects) + 1}"
-                if not item["closed"] else f"منطقة لون {len(objects) + 1}"
-            )
-            objects.append(item)
-            colour_regions[item["color"]] = colour_regions.get(item["color"], 0) + 1
+            area = abs(float(cv2.contourArea(contour)))
+            perimeter = float(cv2.arcLength(contour, True))
+            if area < 5 or perimeter < 10:
+                rejected += 1
+                continue
+
+            raw = contour.reshape((-1, 2))
+            epsilon = max(0.25, min(0.8, perimeter * 0.00045))
+            polygon = cv2.approxPolyDP(contour, epsilon, True).reshape((-1, 2))
+            if len(polygon) < 9:
+                polygon = raw
+            polygon = sample_path(np.vstack((polygon, polygon[0])), 100, 9)[:-1]
+            if len(polygon) < 9:
+                rejected += 1
+                continue
+            points = [to_point(px, py) for px, py in polygon]
+            if len({(p["x"], p["y"]) for p in points}) < 9 or polygon_has_self_intersection(points):
+                rejected += 1
+                continue
+
+            holes = []
+            child = int(hierarchy[contour_index][2])
+            while child >= 0:
+                hole_contour = contours[child]
+                hole_area = abs(float(cv2.contourArea(hole_contour)))
+                if hole_area >= 4:
+                    hole_raw = hole_contour.reshape((-1, 2))
+                    hole_perimeter = float(cv2.arcLength(hole_contour, True))
+                    hole_poly = cv2.approxPolyDP(hole_contour, max(0.25, min(0.7, hole_perimeter * 0.0004)), True).reshape((-1, 2))
+                    if len(hole_poly) < 9:
+                        hole_poly = hole_raw
+                    hole_poly = sample_path(np.vstack((hole_poly, hole_poly[0])), 100, 9)[:-1]
+                    hole_points = [to_point(px, py) for px, py in hole_poly]
+                    if len(hole_points) >= 9 and not polygon_has_self_intersection(hole_points):
+                        holes.append(hole_points)
+                        preserved_holes += 1
+                child = int(hierarchy[child][0])
+
+            objects.append({
+                "name": f"مساحة مرسومة {len(objects)+1}", "type": "tatami",
+                "points": points, "holes": holes, "closed": True,
+                "color": "#000000", "fill": "tatami", "spacing": 0.38,
+                "stitch_length": 2.8, "max_stitch_length": 6.5,
+            })
             if len(objects) >= 250:
                 break
+        if len(objects) >= 250:
+            break
 
-    truncated_components = max(0, candidate_components - len(objects))
     if len(objects) < 3:
-        raise HTTPException(status_code=422, detail="لم تُستخرج مناطق ومسارات كافية من الصورة. لم نستبدلها بنقش جاهز؛ استخدم صورة أوضح أو أزل الخلفية.")
+        raise HTTPException(status_code=422, detail="لم نستطع استخراج ثلاثة مسارات أو مساحات واضحة على الأقل. لم نُنشئ نقشاً بديلاً؛ جرّب صورة أوضح.")
     traced = normalize_design(
         {
-            "summary": "تتبع أحادي اللون لشكل النقش من الصورة المرجعية، مع تحويل المناطق إلى تعبئة ومسارات قابلة للتحرير. راجع الصورة الأصلية ومعاينة الغرز قبل الاعتماد.",
+            "summary": "إعادة رسم أحادية اللون للصورة المرجعية: المساحات تُحوّل إلى تعبئة، والخطوط الرفيعة إلى مسارات غرزة جارية قابلة للتحرير.",
             "objects": objects,
         },
         width_mm, height_mm
     )
-    traced["model"] = "Khayt palette segmentation and vector tracing"
+    traced["model"] = "Khayt monochrome contour and centerline digitizer"
     traced["provider"] = "Khayt built-in image digitizer"
     traced["generation_mode"] = "image_to_stitch"
     traced["trace_info"] = {
-        "source_width_px": original_w,
-        "source_height_px": original_h,
-        "processed_width_px": w,
-        "processed_height_px": h,
-        "cropped_width_px": dw,
-        "cropped_height_px": dh,
+        "source_width_px": original_w, "source_height_px": original_h,
+        "processed_width_px": w, "processed_height_px": h,
+        "cropped_width_px": dw, "cropped_height_px": dh,
         "objects": len(traced["objects"]),
         "filled_areas": sum(1 for item in traced["objects"] if item["closed"]),
         "line_paths": sum(1 for item in traced["objects"] if not item["closed"]),
-        "thread_colors": 1,
-        "color_region_counts": colour_regions,
+        "thread_colors": 1, "thread_color": "#000000",
         "rejected_components": rejected,
-        "candidate_components": candidate_components,
-        "truncated_components": truncated_components,
-        "detected_holes": hole_count,
-        "preserved_holes": preserved_hole_count,
+        "detected_holes": detected_holes, "preserved_holes": preserved_holes,
+        "skeleton_centerline_paths": skeleton_path_count,
         "source_preserved": False,
         "quality_note": (
-            "تم تحويل الصورة إلى تباين أحادي اللون وتتبع الحدود الهندسية بدلاً من تقسيم ألوان الخيط: "
-            "تم نقل الفتحات الداخلية المكتشفة إلى هندسة التعبئة لاستثنائها من الغرز؛ وقد تفقد بعض التفاصيل الدقيقة أو منخفضة التباين. "
-            "قارن شكل النقش وتفاصيله بالصورة الأصلية قبل الاعتماد."
-            + (
-                f" عُثر على {candidate_components} منطقة مرشحة، وتم الاحتفاظ بـ{len(traced['objects'])} منطقة موزعة على {len(colour_regions)} ألوان؛ "
-                f"لم تدخل {truncated_components} منطقة في حد العناصر الحالي."
-                if truncated_components else ""
-            )
+            "تم تجاهل ألوان الخيط وتحويل الرسم إلى الأسود. تُستخرج المساحات من حدودها، "
+            "وتُحوّل الخطوط الرفيعة إلى مسارات مركزية. قد تتأثر التفاصيل إذا كانت الصورة منخفضة الدقة أو التباين؛ "
+            "يجب مقارنة الرسم الناتج بالصورة الأصلية قبل الاعتماد."
         ),
     }
     return traced
