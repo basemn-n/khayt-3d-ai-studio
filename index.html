@@ -698,7 +698,13 @@ async function runImageTrace(){
   proposal.forEach(o=>{o.color='#000000';o.name='تتبع '+o.name;o.opts={...o.opts,fill:o.tool==='fusion'?'tatami':o.opts.fill,len:Math.min(Number(o.opts.len)||2.8,3.0),max:6.5,spacing:0.38};o.stitches=buildStitches(o)});
   const invalid=proposal.find(o=>!o.points||o.points.length<(o.closed?9:4)||!o.stitches?.length||o.stitches.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)));
   if(invalid)throw new Error('بعض المسارات لم تنتج غرزاً صالحة؛ لم تتم إضافتها للمشروع.');
-  remember();const start=S.objects.length;proposal.forEach(o=>o.traceSource=true);traceObjects=proposal.slice();traceImageBounds=data.trace_info||null;traceViewMode='compare';S.objects.push(...proposal);S.points=[];S.selected=-1;S.view='design';recalc();setStep(2);
+  // A fresh image trace replaces the previous trace layer instead of appending a second copy.
+  // Keep manually-created objects, but remove geometry produced by earlier image-trace runs.
+  remember();
+  const retainedObjects=S.objects.filter(o=>!o.traceSource);
+  proposal.forEach((o,i)=>{o.traceSource=true;o.traceRunId='image-trace-current';o.traceIndex=i+1;});
+  traceObjects=proposal.slice();traceImageBounds=data.trace_info||null;traceViewMode='compare';
+  S.objects=[...retainedObjects,...proposal];S.points=[];S.selected=-1;S.view='design';recalc();setStep(2);
   setTraceView('compare');const info=data.trace_info||{};const summary='اكتمل التتبع: '+proposal.length+' كائناً — '+(info.filled_areas??proposal.filter(o=>o.closed).length)+' مساحة تعبئة — '+(info.line_paths??proposal.filter(o=>!o.closed).length)+' مسار خطي. جميع الخيوط بالأسود. راجع النتيجة مقابل الصورة قبل الاعتماد.';
   $('traceImageStatus').textContent=summary;toast('تم تحويل الصورة إلى '+proposal.length+' كائناً قابلاً للتحرير');return {ok:true,objects:proposal.length,stitches:proposal.reduce((n,o)=>n+(o.stitches?.length||0),0),summary};
  }catch(err){const message=err?.message||'خطأ غير معروف';$('traceImageStatus').textContent='تعذر تتبع الصورة: '+message+' — بقيت الصورة الأصلية محفوظة ولم يتغير التصميم الحالي.';toast('فشل تتبع الصورة؛ لم نضف نتيجة ناقصة');return {ok:false,error:message};}
@@ -1041,7 +1047,19 @@ const KhaytAgent=Object.freeze({
  showTrace(mode){if(!['compare','paths','source'].includes(mode))throw new Error('وضع العرض غير مسموح');setTraceView(mode);return {mode:traceViewMode,objects:traceObjects.length};},
  async analyzeImage(){if(!traceImageSource)throw new Error('ارفع صورة النقش أولاً؛ لا توجد صورة محمّلة للتحليل.');const result=await runImageTrace();if(!result?.ok)throw new Error(result?.error||'تعذر تحليل الصورة.');return result;},
  async traceImage(file){if(!(file instanceof Blob)||!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('أرسل ملف PNG أو JPG أو WEBP');if(traceImageBusy)throw new Error('عملية التتبع قيد التنفيذ');const im=new Image();const url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('تعذر فتح الصورة'));im.src=url;});S.image=im;traceImageSource=file;$('traceImageBtn').disabled=false;$('imageTraceAction').style.display='block';$('imageImportEmpty').style.display='none';draw();await runImageTrace();return this.status();}finally{URL.revokeObjectURL(url);}},
- inspect(){return {status:this.status(),objects:S.objects.map((o,i)=>({index:i,name:o.name||('عنصر '+(i+1)),tool:o.tool,points:o.points?.length||0,closed:!!o.closed,stitches:o.stitches?.length||0,color:o.color})),qualityIssues:qa()};},
+ inspect(){
+  const signatures=new Map(),byTool={},sourceCount=S.objects.filter(o=>o.traceSource).length,manualCount=S.objects.length-sourceCount;
+  let duplicateGeometryCount=0,objectStitches=0;
+  const objects=S.objects.map((o,i)=>{
+   const tool=o.tool||'unknown';byTool[tool]=(byTool[tool]||0)+1;
+   const points=Array.isArray(o.points)?o.points:[];
+   const signature=JSON.stringify({tool,closed:!!o.closed,points:points.map(p=>[Number(p.x).toFixed(3),Number(p.y).toFixed(3)])});
+   const seen=signatures.get(signature)||0; if(seen)duplicateGeometryCount++;signatures.set(signature,seen+1);
+   const stitches=o.stitches?.length||0;objectStitches+=stitches;
+   return {index:i+1,name:o.name||('عنصر '+(i+1)),tool,points:points.length,closed:!!o.closed,stitches,color:o.color,traceSource:!!o.traceSource,traceIndex:o.traceIndex??null};
+  });
+  return {status:this.status(),objects,sourceCount,manualCount,byTool,duplicateGeometryCount,objectStitches,aggregateStitches:S.stitches.length,qualityIssues:qa()};
+ },
  recalculate(){recalc();return this.status();},
  saveProject(){saveJSON();return {prepared:true};},
  openImageImport(){setStep(1);const picker=$('imageFile');if(!picker)throw new Error('نافذة استيراد الصورة غير موجودة في هذه الصفحة');picker.click();return {step:2,pickerOpened:true};}
@@ -1245,8 +1263,8 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
    if(p.action==='analyze_image'){
     addMessage('اكتمل تحليل الصورة واستخراج المسارات.\nعدد الكائنات المستخرجة: '+result.objects+'\nعدد الغرز المحسوبة: '+result.stitches+'\n'+result.summary);
    }else if(p.action==='inspect'){
-    const objs=result.objects||[],issues=result.qualityIssues||[];
-    addMessage('نتيجة الفحص:\nعدد العناصر: '+objs.length+'\nعدد الغرز: '+(result.status?.stitches??0)+'\nملاحظات الجودة: '+issues.length+'\n'+(issues.slice(0,8).map(x=>'• '+(typeof x==='string'?x:JSON.stringify(x))).join('\n')||'لا توجد ملاحظات مسجلة.'));
+    const objs=result.objects||[],issues=result.qualityIssues||[],tools=Object.entries(result.byTool||{}).map(([k,v])=>k+': '+v).join('، ');
+    addMessage('نتيجة الفحص التفصيلي:\nإجمالي العناصر: '+objs.length+'\nعناصر التتبع: '+(result.sourceCount??'غير محدد')+'\nالعناصر اليدوية/الأخرى: '+(result.manualCount??'غير محدد')+'\nالهندسات المتطابقة المكررة: '+(result.duplicateGeometryCount??'غير محدد')+'\nالغرز المجمعة من العناصر: '+(result.objectStitches??'غير محدد')+'\nإجمالي الغرز في المشروع: '+(result.aggregateStitches??result.status?.stitches??0)+'\nتوزيع الأدوات: '+(tools||'غير متاح')+'\nملاحظات الجودة: '+issues.length+'\n'+(issues.slice(0,8).map(x=>'• '+(typeof x==='string'?x:JSON.stringify(x))).join('\n')||'لا توجد ملاحظات مسجلة.'));
    }else if(p.action==='status'){
     addMessage('حالة خيط 3D:\nالمشروع: '+result.project+'\nالمرحلة الحالية: '+(result.step+1)+'\nعدد العناصر: '+result.objects+'\nعدد الغرز: '+result.stitches+'\nالصورة محملة: '+(result.imageLoaded?'نعم':'لا')+'\nالتتبع قيد التنفيذ: '+(result.traceBusy?'نعم':'لا'));
    }else addMessage('تم تنفيذ الأمر بنجاح.\n'+(p.action==='save_project'?'سيبدأ تنزيل ملف المشروع JSON.':p.action==='go_to_step'?'أصبحت في المرحلة '+p.args.step+'.':p.action==='set_tool'?'الأداة المختارة: '+(toolNames[p.args.tool]||p.args.tool):p.action==='show_trace'?'تم تغيير طريقة عرض الصورة والمسارات.':p.action==='recalculate'?'أعيد حساب الغرز.':p.action==='open_image_import'?'تم فتح نافذة اختيار صورة النقش. اختر صورة PNG أو JPG أو WEBP من جهازك.':'') );
