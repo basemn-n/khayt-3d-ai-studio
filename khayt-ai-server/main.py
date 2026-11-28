@@ -1051,12 +1051,6 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
         # Uploaded artwork is always the source of truth. Do not ask a vision model to redraw it
         # and never replace it with a stock flower/template when analysis fails.
         return trace_line_art_image(raw_image, width_mm, height_mm, prompt)
-        encoded = base64.b64encode(raw_image).decode("ascii")
-        image_data_url = f"data:{content_type};base64,{encoded}"
-        user_content.append({
-            "type": "image_url",
-            "image_url": {"url": f"data:{content_type};base64,{encoded}", "detail": "high"},
-        })
 
     geometry_schema = {
         "type": "object",
