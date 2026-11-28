@@ -1048,9 +1048,9 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
         raw_image = await image.read()
         if not raw_image or len(raw_image) > MAX_IMAGE_BYTES:
             raise HTTPException(status_code=413, detail="حجم الصورة فارغ أو يتجاوز 12 ميجابايت.")
-        # Explicit line-art requests use local deterministic tracing and never call a paid/quota-limited AI model.
-        if re.search(r"(تتبّع|تتبع|الخطوط|خطوط فقط|خطية|زخرفة خطية|بدون تعبئة|لا تستخدم تعبئة|مساحات بيضاء|running stitch|line art)", prompt, re.IGNORECASE):
-            return trace_line_art_image(raw_image, width_mm, height_mm)
+        # Uploaded artwork is always the source of truth. Do not ask a vision model to redraw it
+        # and never replace it with a stock flower/template when analysis fails.
+        return trace_line_art_image(raw_image, width_mm, height_mm, prompt)
         encoded = base64.b64encode(raw_image).decode("ascii")
         image_data_url = f"data:{content_type};base64,{encoded}"
         user_content.append({
