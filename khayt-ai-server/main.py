@@ -784,15 +784,18 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         factor = 1200 / max(original_h, original_w)
         image = cv2.resize(image, (max(20, int(original_w * factor)), max(20, int(original_h * factor))), interpolation=cv2.INTER_AREA)
     h, w = image.shape[:2]
+    # Geometry, not thread palette, drives the image trace.
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    image = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
 
-    # Quantize the source palette instead of converting every object to black.
+    # Quantize two luminance classes only.
     # K-means is run on a deterministic sample, then every pixel is assigned to
     # its nearest palette colour.
     pixels = image.reshape((-1, 3)).astype(np.float32)
     sample = pixels[::max(1, len(pixels) // 180000)]
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 35, 0.7)
     cv2.setRNGSeed(17)
-    k = min(6, max(2, int(len(sample) ** 0.5 / 45)))
+    k = 2
     k = min(k, len(np.unique(sample, axis=0)))
     if k < 2:
         raise HTTPException(status_code=422, detail="الصورة لا تحتوي تبايناً لونياً كافياً لاستخراج النقش.")
@@ -888,8 +891,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                         take = min(32, max(4, len(raw) - 1))
                         indices = np.linspace(0, max(0, len(raw) - 2), take).astype(int)
                         path = raw[indices]
-                    if len(path) > 64:
-                        path = path[np.linspace(0, len(path) - 1, 64).astype(int)]
+                    if len(path) > 100:
+                        path = path[np.linspace(0, len(path) - 1, 100).astype(int)]
                     points = [to_point(px, py) for px, py in path]
                     if len({(p["x"], p["y"]) for p in points}) < 4:
                         rejected += 1
@@ -906,8 +909,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                         raw = contour.reshape((-1, 2))
                         take = min(36, max(9, len(raw)))
                         polygon = raw[np.linspace(0, len(raw) - 1, take).astype(int)]
-                    if len(polygon) > 64:
-                        polygon = polygon[np.linspace(0, len(polygon) - 1, 64).astype(int)]
+                    if len(polygon) > 100:
+                        polygon = polygon[np.linspace(0, len(polygon) - 1, 100).astype(int)]
                     points = [to_point(px, py) for px, py in polygon]
                     # Validate the exact rounded coordinates that normalize_design will receive.
                     # Very small contours can survive pixel filtering but collapse after mapping
@@ -927,10 +930,24 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                         # Keep the rest of the source artwork and report this rejected component.
                         rejected += 1
                         continue
+                    holes = []
+                    child_index = int(hierarchy[contour_index][2])
+                    while child_index >= 0:
+                        hole_contour = contours[child_index]
+                        if abs(float(cv2.contourArea(hole_contour))) >= 4:
+                            hole_raw = cv2.approxPolyDP(hole_contour, max(0.4, float(cv2.arcLength(hole_contour, True)) * 0.001), True).reshape((-1, 2))
+                            if len(hole_raw) < 9:
+                                hole_raw = hole_contour.reshape((-1, 2))
+                            if len(hole_raw) > 100:
+                                hole_raw = hole_raw[np.linspace(0, len(hole_raw) - 1, 100).astype(int)]
+                            hole_points = [to_point(px, py) for px, py in hole_raw]
+                            if len(hole_points) >= 9 and not polygon_has_self_intersection(hole_points):
+                                holes.append(hole_points)
+                        child_index = int(hierarchy[child_index][0])
                     label_objects.append((area_px, {
-                        "name": "منطقة لون",
-                        "type": "tatami", "points": points, "closed": True,
-                        "color": colour, "fill": "tatami", "spacing": 0.38,
+                        "name": "منطقة نقش مع فتحات داخلية" if holes else "منطقة نقش",
+                        "type": "tatami", "points": points, "holes": holes, "closed": True,
+                        "color": "#171717", "fill": "tatami", "spacing": 0.38,
                         "stitch_length": 2.8, "max_stitch_length": 6.5,
                     }))
 
@@ -939,14 +956,14 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         candidate_components += len(label_objects)
         objects_by_label[label] = sorted(
             label_objects, key=lambda item: item[0], reverse=True
-        )[:80]
+        )[:250]
     objects: list[dict[str, Any]] = []
     # Round-robin by palette class prevents a noisy/high-fragmentation colour from
     # consuming the entire 80-object budget before other thread colours are visited.
-    for rank in range(80):
+    for rank in range(250):
         for label in foreground_labels:
             candidates = objects_by_label.get(label, [])
-            if rank >= len(candidates) or len(objects) >= 80:
+            if rank >= len(candidates) or len(objects) >= 250:
                 continue
             item = candidates[rank][1]
             item["name"] = (
@@ -981,7 +998,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "objects": len(traced["objects"]),
         "filled_areas": sum(1 for item in traced["objects"] if item["closed"]),
         "line_paths": sum(1 for item in traced["objects"] if not item["closed"]),
-        "thread_colors": len({item["color"] for item in traced["objects"]}),
+        "thread_colors": 1,
         "color_region_counts": colour_regions,
         "rejected_components": rejected,
         "candidate_components": candidate_components,
