@@ -966,6 +966,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                 if len({(p["x"], p["y"]) for p in points}) < 4:
                     rejected += 1
                     continue
+                if len(objects) >= 250:
+                    break
                 objects.append({
                     "name": f"مسار مرسوم {len(objects)+1}", "type": "run",
                     "points": points, "closed": False, "color": "#000000",
@@ -1009,7 +1011,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
 
             holes = []
             child = int(hierarchy[contour_index][2])
-            while child >= 0:
+            while child >= 0 and len(holes) < 24:
                 hole_contour = contours[child]
                 hole_area = abs(float(cv2.contourArea(hole_contour)))
                 if hole_area >= 4:
