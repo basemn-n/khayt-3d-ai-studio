@@ -72,14 +72,18 @@ app = FastAPI(
     lifespan=app_lifespan,
 )
 
-origins = [
+# The studio UI is hosted on a separate Render origin. Always allow it,
+# even when CORS_ORIGINS is customized for ChatGPT/MCP clients.
+configured_origins = [
     item.strip()
     for item in os.getenv("CORS_ORIGINS", "*").split(",")
     if item.strip()
 ]
+studio_origin = "https://khayt-3d-ai-studio.onrender.com"
+origins = ["*"] if "*" in configured_origins else list(dict.fromkeys(configured_origins + [studio_origin]))
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins or ["*"],
+    allow_origins=origins or [studio_origin],
     allow_credentials=False,
     allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
     allow_headers=["*"],
