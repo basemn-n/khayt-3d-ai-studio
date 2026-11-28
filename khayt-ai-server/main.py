@@ -795,24 +795,52 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         logger.exception("OpenCV is required for deterministic image digitizing")
         raise HTTPException(status_code=503, detail="ميزة تحويل الصورة تحتاج مكتبة معالجة الصور.") from exc
 
-    image = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_COLOR)
+    # Keep alpha when present. The output thread colour is monochrome, but source
+    # segmentation must not discard hue differences that share the same luminance.
+    image = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_UNCHANGED)
     if image is None:
         raise HTTPException(status_code=415, detail="تعذر قراءة الصورة. استخدم PNG أو JPG أو WEBP.")
-    original_h, original_w = image.shape[:2]
+    if image.ndim == 2:
+        color = cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
+        alpha = None
+    elif image.ndim == 3 and image.shape[2] == 4:
+        color = image[:, :, :3]
+        alpha = image[:, :, 3]
+    elif image.ndim == 3 and image.shape[2] == 3:
+        color = image
+        alpha = None
+    else:
+        raise HTTPException(status_code=415, detail="تركيب الصورة غير مدعوم. استخدم PNG أو JPG أو WEBP.")
+    original_h, original_w = color.shape[:2]
     if min(original_w, original_h) < 20:
         raise HTTPException(status_code=422, detail="أبعاد الصورة صغيرة جداً للتحويل.")
     if max(original_h, original_w) > 1600:
         factor = 1600 / max(original_h, original_w)
-        image = cv2.resize(image, (max(20, int(original_w * factor)), max(20, int(original_h * factor))), interpolation=cv2.INTER_AREA)
-    h, w = image.shape[:2]
+        target_size = (max(20, int(original_w * factor)), max(20, int(original_h * factor)))
+        color = cv2.resize(color, target_size, interpolation=cv2.INTER_AREA)
+        if alpha is not None:
+            alpha = cv2.resize(alpha, target_size, interpolation=cv2.INTER_AREA)
+    h, w = color.shape[:2]
 
-    # Ignore thread colours: use luminance only and make every resulting object black.
-    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    gray = cv2.bilateralFilter(gray, 5, 35, 35)
-    _, binary = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
-    border = np.concatenate((binary[0, :], binary[-1, :], binary[:, 0], binary[:, -1]))
-    if np.mean(border > 0) > 0.5:
-        binary = cv2.bitwise_not(binary)
+    # Alpha is the most reliable silhouette when the artwork has transparency.
+    # Otherwise compare each pixel with the estimated edge/background colour in
+    # Lab space. This is shape extraction, not palette clustering: every shape
+    # is still emitted with one black thread colour.
+    if alpha is not None:
+        edge_alpha = np.concatenate((alpha[0, :], alpha[-1, :], alpha[:, 0], alpha[:, -1]))
+    else:
+        edge_alpha = None
+    if edge_alpha is not None and float(np.median(edge_alpha)) < 245:
+        binary = np.where(alpha > 8, 255, 0).astype(np.uint8)
+    else:
+        lab = cv2.cvtColor(color, cv2.COLOR_BGR2LAB)
+        edge_pixels = np.concatenate((lab[0, :, :], lab[-1, :, :], lab[:, 0, :], lab[:, -1, :]), axis=0)
+        background_lab = np.median(edge_pixels, axis=0).astype(np.float32)
+        delta = lab.astype(np.float32) - background_lab.reshape((1, 1, 3))
+        distance = np.sqrt(np.sum(delta * delta, axis=2))
+        distance_u8 = np.clip(distance, 0, 255).astype(np.uint8)
+        distance_u8 = cv2.bilateralFilter(distance_u8, 5, 25, 25)
+        _, binary = cv2.threshold(distance_u8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 
     # Remove isolated sensor specks only; do not close or merge neighboring artwork.
     count, labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
