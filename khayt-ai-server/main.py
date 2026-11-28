@@ -1635,7 +1635,7 @@ _agent_lock = Lock()
 _agent_browsers: dict[str, dict[str, Any]] = {}
 _agent_queues: dict[str, deque] = {}
 _agent_results: dict[str, dict[str, Any]] = {}
-_AGENT_ALLOWED = {"status", "go_to_step", "set_tool", "show_trace", "inspect", "recalculate", "save_project"}
+_AGENT_ALLOWED = {"status", "go_to_step", "set_tool", "show_trace", "inspect", "recalculate", "save_project", "deduplicate_trace"}
 _AGENT_TOOLS = {"select", "nodes", "fusion", "complex", "inputA", "inputB", "inputC", "run", "triple", "motifLine", "backstitch", "satinWide", "applique", "circle", "star", "ring", "erase"}
 _AGENT_MODES = {"compare", "paths", "source"}
 
@@ -1651,7 +1651,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
     image_intent = re.search(r"(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح).{0,35}(صورة|الصورة|نقش|النقش)|(صورة|الصورة|نقش|النقش).{0,35}(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح)", request.message)
     if image_intent:
         return {"ok": True, "plan": {"action": "open_image_import", "args": {}, "explanation": "فتح المرحلة الثانية ونافذة اختيار صورة النقش من جهازك. لن يتم اختيار أي أداة رسم.", "requires_confirmation": True}}
-    dedupe_intent = re.search(r"(احذف|إزالة|ازل|نظف|نظّف|عالج).{0,45}(التكرار|المكرر|المكررة|النسخ المتطابقة)|(التكرار|العناصر المكررة|النسخ المتطابقة).{0,45}(احذف|إزالة|ازل|نظف|نظّف|عالج)", request.message)
+    dedupe_intent = re.search(r"(احذف|أحذف|حذف|إزالة|ازالة|أزل|ازل|نظف|نظّف|عالج).{0,55}(التكرار|التكرارات|المكرر|المكررة|المكررات|النسخ المتطابقة)|(التكرار|التكرارات|العناصر المكررة|النسخ المتطابقة).{0,55}(احذف|أحذف|حذف|إزالة|ازالة|أزل|ازل|نظف|نظّف|عالج)", request.message)
     if dedupe_intent:
         return {"ok": True, "plan": {"action": "deduplicate_trace", "args": {}, "explanation": "إزالة هندسات التتبع المتطابقة تماماً فقط، مع الإبقاء على نسخة واحدة من كل شكل وإعادة حساب الغرز. لن يتم وصل المسارات أو تعديل هندستها.", "requires_confirmation": True}}
     analyze_intent = re.search(r"(حلل|تحليل|افحص|فحص|تتبع|مسح).{0,35}(الصورة|صورة|النقش)|(الصورة|صورة|النقش).{0,35}(حلل|تحليل|افحص|فحص|تتبع|مسح)", request.message)
