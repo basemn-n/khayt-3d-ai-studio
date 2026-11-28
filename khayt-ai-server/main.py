@@ -1052,6 +1052,11 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     component_count, component_labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
 
     for component_id in range(1, component_count):
+        # Enforce the global object cap before processing the next connected component.
+        # The thin-stroke branch uses `continue`, so the old end-of-loop cap check
+        # could be skipped and allow one extra path (or more) to be appended.
+        if len(objects) >= 250:
+            break
         area_px = int(stats[component_id, cv2.CC_STAT_AREA])
         if area_px < 3:
             continue
@@ -1171,6 +1176,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "cropped_width_px": dw, "cropped_height_px": dh,
         "crop_x_px": x0, "crop_y_px": y0,
         "objects": len(traced["objects"]),
+        "object_limit": 250,
+        "limit_reached": len(traced["objects"]) >= 250,
         "filled_areas": sum(1 for item in traced["objects"] if item["closed"]),
         "line_paths": sum(1 for item in traced["objects"] if not item["closed"]),
         "thread_colors": 1, "thread_color": "#000000",
