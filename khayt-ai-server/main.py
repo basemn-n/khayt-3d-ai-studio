@@ -108,7 +108,7 @@ class Point(BaseModel):
 class EmbroideryObject(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     type: str
-    points: list[Point] = Field(min_length=2, max_length=100)
+    points: list[Point] = Field(min_length=2, max_length=256)
     closed: bool = False
     color: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
     fill: str = "tatami"
@@ -264,7 +264,7 @@ def normalize_design(payload: dict[str, Any], width: float, height: float) -> di
             raise HTTPException(status_code=502, detail=f"نوع غرزة غير مدعوم في الكائن {index}: {kind}. لم يتم تغيير النوع تلقائياً.")
 
         points = raw.get("points", [])
-        if not isinstance(points, list) or not 4 <= len(points) <= 100:
+        if not isinstance(points, list) or not 4 <= len(points) <= 256:
             raise HTTPException(status_code=502, detail=f"عدد نقاط الكائن {index} يجب أن يكون بين 4 و40.")
         clean_points = []
         for point in points:
@@ -325,7 +325,7 @@ def normalize_design(payload: dict[str, Any], width: float, height: float) -> di
             if not isinstance(raw_holes, list) or len(raw_holes) > 24:
                 raise HTTPException(status_code=502, detail=f"عدد الفتحات الداخلية غير صالح في الكائن {index}.")
             for hole_index, raw_hole in enumerate(raw_holes, start=1):
-                if not isinstance(raw_hole, list) or not 9 <= len(raw_hole) <= 100:
+                if not isinstance(raw_hole, list) or not 9 <= len(raw_hole) <= 256:
                     raise HTTPException(status_code=502, detail=f"حد الفتحة {hole_index} في الكائن {index} يحتاج 9 إلى 100 نقطة.")
                 ring = []
                 for hp in raw_hole:
@@ -833,6 +833,9 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     if edge_alpha is not None and float(np.median(edge_alpha)) < 245:
         binary = np.where(alpha > 8, 255, 0).astype(np.uint8)
     else:
+        # Scanner-style segmentation: compare independent global-colour and local
+        # contrast masks. Select the candidate that leaves the image border clean
+        # and retains a plausible amount of artwork; do not segment by thread colour.
         lab = cv2.cvtColor(color, cv2.COLOR_BGR2LAB)
         edge_pixels = np.concatenate((lab[0, :, :], lab[-1, :, :], lab[:, 0, :], lab[:, -1, :]), axis=0)
         background_lab = np.median(edge_pixels, axis=0).astype(np.float32)
@@ -840,7 +843,39 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         distance = np.sqrt(np.sum(delta * delta, axis=2))
         distance_u8 = np.clip(distance, 0, 255).astype(np.uint8)
         distance_u8 = cv2.bilateralFilter(distance_u8, 5, 25, 25)
-        _, binary = cv2.threshold(distance_u8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        _, colour_mask = cv2.threshold(distance_u8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+        gray = cv2.cvtColor(color, cv2.COLOR_BGR2GRAY)
+        border_gray = np.concatenate((gray[0, :], gray[-1, :], gray[:, 0], gray[:, -1]))
+        border_level = float(np.median(border_gray))
+        image_level = float(np.median(gray))
+        polarity = cv2.THRESH_BINARY_INV if border_level >= image_level else cv2.THRESH_BINARY
+        _, global_mask = cv2.threshold(gray, 0, 255, polarity + cv2.THRESH_OTSU)
+
+        block = max(15, min(51, (min(h, w) // 12) | 1))
+        if block % 2 == 0:
+            block += 1
+        local_dark = cv2.adaptiveThreshold(
+            gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY_INV, block, 7
+        )
+        candidates = [colour_mask, global_mask, local_dark]
+        if border_level < image_level:
+            candidates.append(cv2.bitwise_not(local_dark))
+
+        def mask_score(candidate: Any) -> float:
+            ratio = float(cv2.countNonZero(candidate)) / float(candidate.size)
+            border = np.concatenate((candidate[0, :], candidate[-1, :], candidate[:, 0], candidate[:, -1]))
+            border_ratio = float(np.count_nonzero(border)) / float(len(border))
+            if ratio < 0.0005 or ratio > 0.68:
+                return -1.0
+            # Prefer a clean scan border; gently discourage masks that classify
+            # almost the entire page as artwork without suppressing sparse ornaments.
+            coverage_penalty = math.exp(-abs(math.log(max(ratio, 1e-6) / 0.12)) * 0.22)
+            return (1.0 - border_ratio) ** 4 * coverage_penalty
+
+        binary = max(candidates, key=mask_score)
+        if mask_score(binary) < 0:
+            raise HTTPException(status_code=422, detail="لم أستطع فصل النقش عن خلفية الصورة بثقة. استخدم صورة أوضح وخلفية أبسط.")
 
     # Remove isolated sensor specks only; do not close or merge neighboring artwork.
     count, labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
@@ -867,7 +902,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             "curve": True,
         }
 
-    def sample_path(points: Any, limit: int = 100, minimum: int = 4) -> Any:
+    def sample_path(points: Any, limit: int = 256, minimum: int = 4) -> Any:
         arr = np.asarray(points, dtype=np.float32).reshape((-1, 2))
         if len(arr) < minimum:
             return arr
@@ -989,7 +1024,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         if max_width <= 6.0:
             paths = skeleton_paths(component)
             for path in paths:
-                path = sample_path(path, 100, 4)
+                path = sample_path(path, 256, 4)
                 points = [to_point(px, py) for px, py in path]
                 if len({(p["x"], p["y"]) for p in points}) < 4:
                     rejected += 1
@@ -1028,7 +1063,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             polygon = cv2.approxPolyDP(contour, epsilon, True).reshape((-1, 2))
             if len(polygon) < 9:
                 polygon = raw
-            polygon = sample_path(np.vstack((polygon, polygon[0])), 100, 9)[:-1]
+            polygon = sample_path(np.vstack((polygon, polygon[0])), 256, 9)[:-1]
             if len(polygon) < 9:
                 rejected += 1
                 continue
@@ -1048,7 +1083,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                     hole_poly = cv2.approxPolyDP(hole_contour, max(0.25, min(0.7, hole_perimeter * 0.0004)), True).reshape((-1, 2))
                     if len(hole_poly) < 9:
                         hole_poly = hole_raw
-                    hole_poly = sample_path(np.vstack((hole_poly, hole_poly[0])), 100, 9)[:-1]
+                    hole_poly = sample_path(np.vstack((hole_poly, hole_poly[0])), 256, 9)[:-1]
                     hole_points = [to_point(px, py) for px, py in hole_poly]
                     if len(hole_points) >= 9 and not polygon_has_self_intersection(hole_points):
                         holes.append(hole_points)
