@@ -780,7 +780,7 @@ Object.defineProperty(window,'KhaytAgent',{value:KhaytAgent,writable:false,confi
 window.dispatchEvent(new CustomEvent('khayt:agent-ready',{detail:{version:1}}));
 const restoredDraft=restoreDraft();syncLayoutInputs();updateLayoutSummary();$('watchLayoutEmbroidery').disabled=!layoutPlan.pieces.some(p=>p.type==='border');syncSimulationControls();$('fabricSize').textContent=`${$('fabricW').value} × ${$('fabricH').value} مم`;setStep(0);setTool('select');recalc();if(restoredDraft)toast('تم استعادة آخر مسودة محفوظة تلقائياً');updateHistoryButtons();updateHistoryButtons();window.addEventListener('beforeunload',persistDraft);document.addEventListener('pointerup',persistDraft);
 // Explicit, user-initiated pairing. The secret stays in this tab's sessionStorage.
-const KHAYT_AGENT_API='https://khayt-ai.onrender.com';
+const KHAYT_AGENT_API='https://khayt-3d-ai.onrender.com';
 const khaytAgentConnectBtn=$('khaytAgentConnect');
 const khaytAgentCopyBtn=$('khaytAgentCopy');
 let khaytAgentPollTimer=null,khaytAgentPolling=false;
@@ -935,7 +935,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
 (()=>{
  const $=id=>document.getElementById(id);
  const modal=$('khaytAssistantModal'),messages=$('kaMessages'),input=$('kaInput'),send=$('kaSend');
- const API='https://khayt-ai.onrender.com';
+ const API='https://khayt-3d-ai.onrender.com';
  let pendingPlan=null,busy=false;
  const toolNames={select:'التحديد',nodes:'تحرير النقاط',fusion:'Fusion Fill',complex:'التعبئة المعقدة',inputA:'مدخل A',inputB:'مدخل B',inputC:'مدخل C',run:'غرزة جارية',triple:'غرزة ثلاثية',motifLine:'خط زخرفي',backstitch:'غرزة خلفية',satinWide:'ساتان عريض',applique:'أبليك',circle:'دائرة',star:'نجمة',ring:'حلقة',erase:'المسح'};
  function addMessage(text,who='assistant'){const el=document.createElement('div');el.className='ka-msg '+who;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el}
