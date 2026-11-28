@@ -1117,6 +1117,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "source_width_px": original_w, "source_height_px": original_h,
         "processed_width_px": w, "processed_height_px": h,
         "cropped_width_px": dw, "cropped_height_px": dh,
+        "crop_x_px": x0, "crop_y_px": y0,
         "objects": len(traced["objects"]),
         "filled_areas": sum(1 for item in traced["objects"] if item["closed"]),
         "line_paths": sum(1 for item in traced["objects"] if not item["closed"]),
