@@ -1636,7 +1636,20 @@ async def agent_pair(request: AgentPairRequest) -> dict[str, Any]:
     with _agent_lock:
         _agent_browsers[browser_id] = {"label": request.label, "created": time.time(), "last_seen": time.time()}
         _agent_queues[browser_id] = deque()
-    return {"ok": True, "browser_id": browser_id, "expires_in": 86400}
+    return {"ok": True, "browser_id": browser_id, "expires_in": 28800}
+
+class AgentUnpairRequest(BaseModel):
+    browser_id: str = Field(min_length=32, max_length=128)
+
+@app.post("/api/agent/unpair")
+async def agent_unpair(request: AgentUnpairRequest) -> dict[str, Any]:
+    with _agent_lock:
+        _agent_browsers.pop(request.browser_id, None)
+        _agent_queues.pop(request.browser_id, None)
+        for command_id, result in list(_agent_results.items()):
+            if result.get("browser_id") == request.browser_id:
+                _agent_results.pop(command_id, None)
+    return {"ok": True}
 
 @app.post("/api/agent/commands")
 async def agent_enqueue(request: AgentCommandRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
@@ -1645,7 +1658,7 @@ async def agent_enqueue(request: AgentCommandRequest, authorization: str | None 
         raise HTTPException(status_code=422, detail="الأمر غير مسموح.")
     with _agent_lock:
         browser = _agent_browsers.get(request.browser_id)
-        if not browser or time.time() - browser["created"] > 86400:
+        if not browser or time.time() - browser["created"] > 28800:
             raise HTTPException(status_code=404, detail="جلسة خيط غير مقترنة أو انتهت. أعد تفعيل الاتصال من داخل البرنامج.")
         if len(_agent_queues[request.browser_id]) >= 20:
             raise HTTPException(status_code=429, detail="قائمة أوامر خيط ممتلئة؛ انتظر تنفيذ الأوامر السابقة.")
@@ -1778,7 +1791,7 @@ async def khayt_save_project(pairing_code: str) -> dict[str, Any]:
 # Restrict Host routing to the Render API hostname; pairing codes scope each tool call.
 _mcp_asgi = mcp.streamable_http_app(
     transport_security=TransportSecuritySettings(
-        allowed_hosts=["khayt-ai.onrender.com"],
+        allowed_hosts=["khayt-ai.onrender.com", "khayt-ai.onrender.com:*"],
         allowed_origins=["https://chatgpt.com", "https://chat.openai.com"],
     )
 )
