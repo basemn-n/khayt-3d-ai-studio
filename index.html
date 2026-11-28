@@ -801,7 +801,7 @@ async function khaytAgentPoll(){
 khaytAgentConnectBtn.addEventListener('click',async()=>{
  const current=khaytAgentPairCode();
  if(current){
-  if(confirm('هل تريد إنهاء اتصال ChatGPT بهذا التبويب؟')){sessionStorage.removeItem('khaytAgentBrowserId');if(khaytAgentPollTimer)clearTimeout(khaytAgentPollTimer);khaytAgentPaint()}
+  if(confirm('هل تريد إنهاء اتصال ChatGPT بهذا التبويب؟')){try{await fetch(KHAYT_AGENT_API+'/api/agent/unpair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({browser_id:current})})}catch(e){}sessionStorage.removeItem('khaytAgentBrowserId');if(khaytAgentPollTimer)clearTimeout(khaytAgentPollTimer);khaytAgentPaint()}
   else{window.prompt('انسخ رمز الربط الخاص بهذا التبويب إلى إعدادات ChatGPT أو إلى المحادثة:',current)}
   return;
  }
