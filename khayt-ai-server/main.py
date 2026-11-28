@@ -319,11 +319,32 @@ def normalize_design(payload: dict[str, Any], width: float, height: float) -> di
                 value = default
             return round(max(low, min(high, value)), 3)
 
+        clean_holes: list[list[dict[str, Any]]] = []
+        raw_holes = raw.get("holes", [])
+        if raw_holes is not None:
+            if not isinstance(raw_holes, list) or len(raw_holes) > 24:
+                raise HTTPException(status_code=502, detail=f"عدد الفتحات الداخلية غير صالح في الكائن {index}.")
+            for hole_index, raw_hole in enumerate(raw_holes, start=1):
+                if not isinstance(raw_hole, list) or not 9 <= len(raw_hole) <= 100:
+                    raise HTTPException(status_code=502, detail=f"حد الفتحة {hole_index} في الكائن {index} يحتاج 9 إلى 100 نقطة.")
+                ring = []
+                for hp in raw_hole:
+                    try:
+                        hx, hy = float(hp["x"]), float(hp["y"])
+                    except (KeyError, TypeError, ValueError):
+                        raise HTTPException(status_code=502, detail=f"إحداثيات الفتحة {hole_index} في الكائن {index} غير صالحة.")
+                    if not math.isfinite(hx) or not math.isfinite(hy) or not 0 <= hx <= 1 or not 0 <= hy <= 1:
+                        raise HTTPException(status_code=502, detail=f"إحداثيات الفتحة {hole_index} في الكائن {index} خارج النطاق.")
+                    ring.append({"x": round(hx, 5), "y": round(hy, 5), "curve": True})
+                if len({(p["x"], p["y"]) for p in ring}) < 9 or polygon_has_self_intersection(ring):
+                    raise HTTPException(status_code=502, detail=f"حد الفتحة {hole_index} في الكائن {index} غير صالح.")
+                clean_holes.append(ring)
+
         objects.append({
             "name": str(raw.get("name") or f"كائن {index}")[:80],
             "type": kind,
             "points": clean_points,
-            "holes": raw.get("holes", []),
+            "holes": clean_holes,
             "closed": closed,
             "color": color,
             "fill": {"tatami": "tatami", "satin": "satin", "run": "run", "triple": "triple", "backstitch": "backstitch"}[kind],
@@ -837,6 +858,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     candidate_components = 0
     rejected = 0
     hole_count = 0
+    preserved_hole_count = 0
     colour_regions: dict[str, int] = {}
 
     # Process each foreground colour independently so adjacent petals/stripes
@@ -943,6 +965,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                             hole_points = [to_point(px, py) for px, py in hole_raw]
                             if len(hole_points) >= 9 and not polygon_has_self_intersection(hole_points):
                                 holes.append(hole_points)
+                                preserved_hole_count += 1
                         child_index = int(hierarchy[child_index][0])
                     label_objects.append((area_px, {
                         "name": "منطقة نقش مع فتحات داخلية" if holes else "منطقة نقش",
@@ -1004,6 +1027,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "candidate_components": candidate_components,
         "truncated_components": truncated_components,
         "detected_holes": hole_count,
+        "preserved_holes": preserved_hole_count,
         "source_preserved": False,
         "quality_note": (
             "تم فصل ألوان الصورة وتتبع المناطق المتصلة، لكن هذه ليست مطابقة مضمونة للصورة: "
