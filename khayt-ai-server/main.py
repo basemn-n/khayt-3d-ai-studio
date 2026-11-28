@@ -969,7 +969,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         raise HTTPException(status_code=422, detail="لم تُستخرج هندسة كافية من الصورة. لم نستبدلها بتصميم جاهز؛ جرّب صورة أوضح أو قصّ الخلفية.")
     traced = normalize_design(
         {
-            "summary": "تحويل مباشر للصورة المرجعية إلى مناطق تعبئة ومسارات خطية قابلة للتحرير. الصورة هي مصدر الهندسة؛ الوصف الإضافي توجيه فقط ولا يستبدل عناصر المرجع.",
+            "summary": "تتبّع آلي أولي للصورة المرجعية إلى مناطق ومسارات قابلة للتحرير. يجب مقارنة النتيجة بالصورة الأصلية ومراجعة التفاصيل قبل اعتمادها؛ لا يُدّعى التطابق الكامل.",
             "objects": objects,
         },
         width_mm, height_mm
@@ -985,7 +985,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "objects": len(traced["objects"]),
         "filled_areas": sum(1 for item in traced["objects"] if item["closed"]),
         "line_paths": sum(1 for item in traced["objects"] if not item["closed"]),
-        "source_preserved": True,
+        "source_preserved": False,
+        "quality_note": "تنبيه: هذا استخراج آلي أولي من التباين والحدود، وليس إعادة بناء كاملة لكل تفاصيل الصورة. قد تندمج الزخارف المتصلة أو تُفقد الفتحات والتفاصيل الدقيقة؛ لا تعتمد التصميم قبل مقارنة كل جزء بالصورة الأصلية.",
     }
     if prompt:
         traced["description_note"] = prompt[:500]
