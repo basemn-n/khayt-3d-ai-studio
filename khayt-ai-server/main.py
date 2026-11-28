@@ -828,7 +828,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         b, g, r = [int(max(0, min(255, v))) for v in centers[label]]
         return f"#{r:02X}{g:02X}{b:02X}"
 
-    objects: list[dict[str, Any]] = []
+    objects_by_label: dict[int, list[tuple[int, dict[str, Any]]]] = {}
+    foreground_labels: list[int] = []
     rejected = 0
     hole_count = 0
     colour_regions: dict[str, int] = {}
@@ -836,7 +837,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     # Process each foreground colour independently so adjacent petals/stripes
     # of different colours do not collapse into one monochrome silhouette.
     for label in range(k):
-        if label == background_label or len(objects) >= 80:
+        if label == background_label:
             continue
         colour_mask = np.where(labels == label, 255, 0).astype(np.uint8)
         # Close only one-pixel scan gaps; do not dilate the artwork broadly.
@@ -846,11 +847,10 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         )
         component_count, component_labels, stats, _ = cv2.connectedComponentsWithStats(colour_mask, 8)
         colour = palette_hex(label)
-        colour_regions[colour] = 0
+        foreground_labels.append(label)
+        label_objects: list[tuple[int, dict[str, Any]]] = []
 
         for component_id in range(1, component_count):
-            if len(objects) >= 80:
-                break
             area_px = int(stats[component_id, cv2.CC_STAT_AREA])
             if area_px < 9:
                 rejected += 1
@@ -864,8 +864,6 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             hole_count += sum(1 for entry in hierarchy if entry[3] >= 0)
             outer_indices = [i for i, entry in enumerate(hierarchy) if entry[3] < 0]
             for contour_index in outer_indices:
-                if len(objects) >= 80:
-                    break
                 contour = contours[contour_index]
                 perimeter = float(cv2.arcLength(contour, True))
                 contour_area = float(cv2.contourArea(contour))
@@ -894,12 +892,12 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                     if len({(p["x"], p["y"]) for p in points}) < 4:
                         rejected += 1
                         continue
-                    objects.append({
-                        "name": f"خط زخرفي {len(objects) + 1}",
+                    label_objects.append((area_px, {
+                        "name": "خط زخرفي",
                         "type": "run", "points": points, "closed": False,
                         "color": colour, "fill": "run", "spacing": 0.4,
                         "stitch_length": 2.2, "max_stitch_length": 5,
-                    })
+                    }))
                 else:
                     polygon = simplified
                     if len(polygon) < 9:
@@ -927,14 +925,39 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                         # Keep the rest of the source artwork and report this rejected component.
                         rejected += 1
                         continue
-                    objects.append({
-                        "name": f"منطقة لون {len(objects) + 1}",
+                    label_objects.append((area_px, {
+                        "name": "منطقة لون",
                         "type": "tatami", "points": points, "closed": True,
                         "color": colour, "fill": "tatami", "spacing": 0.38,
                         "stitch_length": 2.8, "max_stitch_length": 6.5,
-                    })
-                colour_regions[colour] += 1
+                    }))
 
+        # Keep the strongest 80 candidates per palette class while processing all
+        # colours. The final global limit is applied fairly across palette classes.
+        objects_by_label[label] = sorted(
+            label_objects, key=lambda item: item[0], reverse=True
+        )[:80]
+
+    candidate_components = sum(len(items) for items in objects_by_label.values())
+    objects: list[dict[str, Any]] = []
+    # Round-robin by palette class prevents a noisy/high-fragmentation colour from
+    # consuming the entire 80-object budget before other thread colours are visited.
+    for rank in range(80):
+        for label in foreground_labels:
+            candidates = objects_by_label.get(label, [])
+            if rank >= len(candidates) or len(objects) >= 80:
+                continue
+            item = candidates[rank][1]
+            item["name"] = (
+                f"خط زخرفي {len(objects) + 1}"
+                if not item["closed"] else f"منطقة لون {len(objects) + 1}"
+            )
+            objects.append(item)
+            colour_regions[item["color"]] = colour_regions.get(item["color"], 0) + 1
+            if len(objects) >= 80:
+                break
+
+    truncated_components = max(0, candidate_components - len(objects))
     if len(objects) < 3:
         raise HTTPException(status_code=422, detail="لم تُستخرج مناطق ومسارات كافية من الصورة. لم نستبدلها بنقش جاهز؛ استخدم صورة أوضح أو أزل الخلفية.")
     traced = normalize_design(
@@ -960,6 +983,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "thread_colors": len({item["color"] for item in traced["objects"]}),
         "color_region_counts": colour_regions,
         "rejected_components": rejected,
+        "candidate_components": candidate_components,
+        "truncated_components": truncated_components,
         "detected_holes": hole_count,
         "source_preserved": False,
         "quality_note": (
