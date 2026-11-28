@@ -974,7 +974,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                         "stitch_length": 2.8, "max_stitch_length": 6.5,
                     }))
 
-        # Keep the strongest 80 candidates per palette class while processing all
+        # Keep the strongest 250 candidates per luminance class while processing all
         # colours. The final global limit is applied fairly across palette classes.
         candidate_components += len(label_objects)
         objects_by_label[label] = sorted(
@@ -982,7 +982,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         )[:250]
     objects: list[dict[str, Any]] = []
     # Round-robin by palette class prevents a noisy/high-fragmentation colour from
-    # consuming the entire 80-object budget before other thread colours are visited.
+    # consuming the entire 250-object budget before other thread colours are visited.
     for rank in range(250):
         for label in foreground_labels:
             candidates = objects_by_label.get(label, [])
@@ -995,7 +995,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             )
             objects.append(item)
             colour_regions[item["color"]] = colour_regions.get(item["color"], 0) + 1
-            if len(objects) >= 80:
+            if len(objects) >= 250:
                 break
 
     truncated_components = max(0, candidate_components - len(objects))
