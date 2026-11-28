@@ -1042,7 +1042,8 @@ const KhaytAgent=Object.freeze({
  async traceImage(file){if(!(file instanceof Blob)||!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('أرسل ملف PNG أو JPG أو WEBP');if(traceImageBusy)throw new Error('عملية التتبع قيد التنفيذ');const im=new Image();const url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('تعذر فتح الصورة'));im.src=url;});S.image=im;traceImageSource=file;$('traceImageBtn').disabled=false;$('imageTraceAction').style.display='block';$('imageImportEmpty').style.display='none';draw();await runImageTrace();return this.status();}finally{URL.revokeObjectURL(url);}},
  inspect(){return {status:this.status(),objects:S.objects.map((o,i)=>({index:i,name:o.name||('عنصر '+(i+1)),tool:o.tool,points:o.points?.length||0,closed:!!o.closed,stitches:o.stitches?.length||0,color:o.color})),qualityIssues:qa()};},
  recalculate(){recalc();return this.status();},
- saveProject(){saveJSON();return {prepared:true};}
+ saveProject(){saveJSON();return {prepared:true};},
+ openImageImport(){setStep(1);const picker=$('imageFile');if(!picker)throw new Error('نافذة استيراد الصورة غير موجودة في هذه الصفحة');picker.click();return {step:2,pickerOpened:true};}
 });
 Object.defineProperty(window,'KhaytAgent',{value:KhaytAgent,writable:false,configurable:false});
 window.dispatchEvent(new CustomEvent('khayt:agent-ready',{detail:{version:1}}));
@@ -1196,7 +1197,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
  <section class="ka-panel" role="dialog" aria-modal="true" aria-label="مساعد خيط 3D">
   <header class="ka-head"><div style="font-size:25px">✳</div><div><strong>مساعد خيط 3D</strong><small>يفهم أوامرك وينفذ الأدوات المسموح بها بعد موافقتك</small></div><button class="ka-close" id="kaClose" type="button">إغلاق</button></header>
   <div class="ka-messages" id="kaMessages"><div class="ka-msg assistant">مرحباً بك. أستطيع قراءة حالة المشروع وفحص التصميم والتنقل بين المراحل واختيار الأدوات وعرض المسارات وإعادة حساب الغرز وحفظ نسخة من المشروع. لن أنفذ أي تغيير قبل موافقتك.</div></div>
-  <div class="ka-compose"><div class="ka-compose-row"><textarea id="kaInput" placeholder="اكتب أمرك هنا... مثال: افحص التصميم الحالي"></textarea><button class="ka-send" id="kaSend" type="button">إرسال</button></div><div class="ka-examples">أمثلة: «ما حالة المشروع؟» · «انتقل إلى المرحلة 8» · «اعرض المسارات» · «افحص التصميم»</div></div>
+  <div class="ka-compose"><div class="ka-compose-row"><textarea id="kaInput" placeholder="اكتب أمرك هنا... مثال: افحص التصميم الحالي"></textarea><button class="ka-send" id="kaSend" type="button">إرسال</button></div><div class="ka-examples">أمثلة: «افتح استيراد صورة النقش» · «ما حالة المشروع؟» · «انتقل إلى المرحلة 8» · «افحص التصميم»</div></div>
  </section>
 </div>
 <script>
@@ -1211,7 +1212,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
  function hide(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}
  $('khaytAssistantLauncher').onclick=show;$('kaClose').onclick=hide;
  modal.addEventListener('click',e=>{if(e.target===modal)hide()});
- function planLabel(p){switch(p.action){case 'status':return 'قراءة حالة المشروع';case 'inspect':return 'فحص عناصر التصميم وجودة الغرز';case 'go_to_step':return 'الانتقال إلى المرحلة '+p.args.step;case 'set_tool':return 'اختيار أداة '+(toolNames[p.args.tool]||p.args.tool);case 'show_trace':return 'عرض '+({compare:'المقارنة',paths:'المسارات',source:'الصورة الأصلية'}[p.args.mode]||p.args.mode);case 'recalculate':return 'إعادة حساب الغرز';case 'save_project':return 'تنزيل نسخة JSON من المشروع';default:return 'طلب توضيح';}}
+ function planLabel(p){switch(p.action){case 'status':return 'قراءة حالة المشروع';case 'inspect':return 'فحص عناصر التصميم وجودة الغرز';case 'go_to_step':return 'الانتقال إلى المرحلة '+p.args.step;case 'set_tool':return 'اختيار أداة '+(toolNames[p.args.tool]||p.args.tool);case 'show_trace':return 'عرض '+({compare:'المقارنة',paths:'المسارات',source:'الصورة الأصلية'}[p.args.mode]||p.args.mode);case 'recalculate':return 'إعادة حساب الغرز';case 'save_project':return 'تنزيل نسخة JSON من المشروع';case 'open_image_import':return 'فتح نافذة استيراد صورة النقش';default:return 'طلب توضيح';}}
  function renderPlan(plan){
   pendingPlan=plan;const card=document.createElement('div');card.className='ka-plan';
   const title=document.createElement('strong');title.textContent='الإجراء المقترح: '+planLabel(plan);card.appendChild(title);
@@ -1235,6 +1236,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
     case 'show_trace':result=a.showTrace(p.args.mode);break;
     case 'recalculate':result=a.recalculate();break;
     case 'save_project':result=a.saveProject();break;
+    case 'open_image_import':result=a.openImageImport();break;
     default:throw new Error('لم أتعرف على الإجراء. أعد صياغة طلبك.');
    }
    pendingPlan=null;card.remove();
@@ -1243,7 +1245,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
     addMessage('نتيجة الفحص:\nعدد العناصر: '+objs.length+'\nعدد الغرز: '+(result.status?.stitches??0)+'\nملاحظات الجودة: '+issues.length+'\n'+(issues.slice(0,8).map(x=>'• '+(typeof x==='string'?x:JSON.stringify(x))).join('\n')||'لا توجد ملاحظات مسجلة.'));
    }else if(p.action==='status'){
     addMessage('حالة خيط 3D:\nالمشروع: '+result.project+'\nالمرحلة الحالية: '+(result.step+1)+'\nعدد العناصر: '+result.objects+'\nعدد الغرز: '+result.stitches+'\nالصورة محملة: '+(result.imageLoaded?'نعم':'لا')+'\nالتتبع قيد التنفيذ: '+(result.traceBusy?'نعم':'لا'));
-   }else addMessage('تم تنفيذ الأمر بنجاح.\n'+(p.action==='save_project'?'سيبدأ تنزيل ملف المشروع JSON.':p.action==='go_to_step'?'أصبحت في المرحلة '+p.args.step+'.':p.action==='set_tool'?'الأداة المختارة: '+(toolNames[p.args.tool]||p.args.tool):p.action==='show_trace'?'تم تغيير طريقة عرض الصورة والمسارات.':p.action==='recalculate'?'أعيد حساب الغرز.':''));
+   }else addMessage('تم تنفيذ الأمر بنجاح.\n'+(p.action==='save_project'?'سيبدأ تنزيل ملف المشروع JSON.':p.action==='go_to_step'?'أصبحت في المرحلة '+p.args.step+'.':p.action==='set_tool'?'الأداة المختارة: '+(toolNames[p.args.tool]||p.args.tool):p.action==='show_trace'?'تم تغيير طريقة عرض الصورة والمسارات.':p.action==='recalculate'?'أعيد حساب الغرز.':p.action==='open_image_import'?'تم فتح نافذة اختيار صورة النقش. اختر صورة PNG أو JPG أو WEBP من جهازك.':''));
   }catch(e){addMessage('تعذر تنفيذ الأمر: '+(e.message||e));buttons.forEach(b=>b.disabled=false)}
  }
  async function submit(){
