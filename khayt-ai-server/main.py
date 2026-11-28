@@ -835,9 +835,21 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             indices = np.linspace(0, len(polygon) - 1, 64).astype(int)
             polygon = polygon[indices]
         points = [to_point(px, py) for px, py in polygon]
+        # Contours that touch themselves can produce a bow-tie after simplification.
+        # Prefer a safe outer silhouette for that component rather than failing the
+        # entire image conversion or silently substituting a stock motif.
         unique = {(p["x"], p["y"]) for p in points}
         if len(unique) < 9:
             continue
+        if polygon_has_self_intersection(points):
+            hull = cv2.convexHull(contour, returnPoints=True).reshape((-1, 2))
+            if len(hull) > 64:
+                indices = np.linspace(0, len(hull) - 1, 64).astype(int)
+                hull = hull[indices]
+            points = [to_point(px, py) for px, py in hull]
+            unique = {(p["x"], p["y"]) for p in points}
+            if len(unique) < 9 or polygon_has_self_intersection(points):
+                continue
         objects.append({
             "name": f"مساحة من الصورة {len(objects) + 1}",
             "type": "tatami",
