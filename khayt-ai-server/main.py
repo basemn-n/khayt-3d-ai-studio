@@ -1651,6 +1651,9 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
     image_intent = re.search(r"(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح).{0,35}(صورة|الصورة|نقش|النقش)|(صورة|الصورة|نقش|النقش).{0,35}(استورد|استيراد|ارفع|رفع|اختر|اختيار|افتح|فتح)", request.message)
     if image_intent:
         return {"ok": True, "plan": {"action": "open_image_import", "args": {}, "explanation": "فتح المرحلة الثانية ونافذة اختيار صورة النقش من جهازك. لن يتم اختيار أي أداة رسم.", "requires_confirmation": True}}
+    dedupe_intent = re.search(r"(احذف|إزالة|ازل|نظف|نظّف|عالج).{0,45}(التكرار|المكرر|المكررة|النسخ المتطابقة)|(التكرار|العناصر المكررة|النسخ المتطابقة).{0,45}(احذف|إزالة|ازل|نظف|نظّف|عالج)", request.message)
+    if dedupe_intent:
+        return {"ok": True, "plan": {"action": "deduplicate_trace", "args": {}, "explanation": "إزالة هندسات التتبع المتطابقة تماماً فقط، مع الإبقاء على نسخة واحدة من كل شكل وإعادة حساب الغرز. لن يتم وصل المسارات أو تعديل هندستها.", "requires_confirmation": True}}
     analyze_intent = re.search(r"(حلل|تحليل|افحص|فحص|تتبع|مسح).{0,35}(الصورة|صورة|النقش)|(الصورة|صورة|النقش).{0,35}(حلل|تحليل|افحص|فحص|تتبع|مسح)", request.message)
     if analyze_intent:
         return {"ok": True, "plan": {"action": "analyze_image", "args": {}, "explanation": "تحليل الصورة المرجعية المحمّلة حالياً واستخراج المسارات الهندسية منها. لن تُستبدل الصورة أو يُنشأ نقش تخميني.", "requires_confirmation": True}}
@@ -1692,7 +1695,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
         if not isinstance(plan, dict):
             raise HTTPException(status_code=502, detail="لم يرجع المساعد أمراً مفهوماً. أعد صياغة طلبك.")
         action = str(plan.get("action", "help"))
-        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image", "help"}
+        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image", "deduplicate_trace", "help"}
         if action not in allowed:
             action = "help"
         args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
@@ -1717,7 +1720,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
                 args = {"mode": args["mode"]}
         else:
             args = {}
-        needs_confirmation = action in {"go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image"}
+        needs_confirmation = action in {"go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image", "deduplicate_trace"}
         return {
             "ok": True,
             "plan": {
