@@ -1611,6 +1611,93 @@ _AGENT_ALLOWED = {"status", "go_to_step", "set_tool", "show_trace", "inspect", "
 _AGENT_TOOLS = {"select", "nodes", "fusion", "complex", "inputA", "inputB", "inputC", "run", "triple", "motifLine", "backstitch", "satinWide", "applique", "circle", "star", "ring", "erase"}
 _AGENT_MODES = {"compare", "paths", "source"}
 
+
+class AssistantInterpretRequest(BaseModel):
+    message: str = Field(min_length=2, max_length=1200)
+    status: dict[str, Any] = Field(default_factory=dict)
+
+@app.post("/api/assistant/interpret")
+async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, Any]:
+    """Translate Arabic instructions into a small, allow-listed Khayt UI action."""
+    system_prompt = (
+        "أنت مساعد تشغيل داخل برنامج خيط 3D للتطريز. حلل طلب المستخدم وأعد JSON فقط. "
+        "لا تقترح إنشاء أو حذف أو تعديل هندسة التصميم ولا تشغيل أي كود. "
+        "الأوامر المسموحة action: status, inspect, go_to_step, set_tool, show_trace, recalculate, save_project, help. "
+        "go_to_step args.step رقم المرحلة من 1 إلى 10. "
+        "set_tool args.tool واحد من select,nodes,fusion,complex,inputA,inputB,inputC,run,triple,motifLine,backstitch,satinWide,applique,circle,star,ring,erase. "
+        "show_trace args.mode واحد من compare,paths,source. "
+        "استخدم status للاستعلام عن حالة البرنامج، inspect لفحص التصميم، recalculate لإعادة حساب الغرز، save_project لحفظ نسخة JSON بالتنزيل. "
+        "إذا لم يكن الطلب واضحاً استخدم help. "
+        "المخطط: {action:string,args:object,explanation:string,requires_confirmation:boolean}. "
+        "اجعل requires_confirmation=true دائماً لأوامر recalculate وsave_project وgo_to_step وset_tool وshow_trace. "
+        "لا تخترع بيانات عن حالة المشروع. اللغة عربية موجزة."
+    )
+    try:
+        if AI_PROVIDER == "cloudflare":
+            result = await cloudflare_run(CF_TEXT_MODEL, {
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": "حالة البرنامج الحالية: " + json.dumps(request.status, ensure_ascii=False) + "\\nطلب المستخدم: " + request.message},
+                ],
+                "response_format": {"type": "json_object"},
+                "max_tokens": 350,
+                "temperature": 0.1,
+            })
+            raw = extract_model_text(result)
+        else:
+            client = get_client()
+            completion = client.chat.completions.create(
+                model=OPENAI_MODEL,
+                messages=[{"role":"system","content":system_prompt},{"role":"user","content":request.message}],
+                response_format={"type":"json_object"},
+                temperature=0.1,
+            )
+            raw = completion.choices[0].message.content or ""
+        plan = parse_model_json(raw)
+        if not isinstance(plan, dict):
+            raise HTTPException(status_code=502, detail="لم يرجع المساعد أمراً مفهوماً. أعد صياغة طلبك.")
+        action = str(plan.get("action", "help"))
+        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "help"}
+        if action not in allowed:
+            action = "help"
+        args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
+        if action == "go_to_step":
+            try:
+                step = int(args.get("step", 0))
+            except (TypeError, ValueError):
+                step = 0
+            if not 1 <= step <= 10:
+                action, args = "help", {}
+            else:
+                args = {"step": step}
+        elif action == "set_tool":
+            if args.get("tool") not in _AGENT_TOOLS:
+                action, args = "help", {}
+            else:
+                args = {"tool": args["tool"]}
+        elif action == "show_trace":
+            if args.get("mode") not in _AGENT_MODES:
+                action, args = "help", {}
+            else:
+                args = {"mode": args["mode"]}
+        else:
+            args = {}
+        needs_confirmation = action in {"go_to_step", "set_tool", "show_trace", "recalculate", "save_project"}
+        return {
+            "ok": True,
+            "plan": {
+                "action": action,
+                "args": args,
+                "explanation": str(plan.get("explanation") or "تم فهم طلبك.")[:500],
+                "requires_confirmation": needs_confirmation,
+            },
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("Assistant interpretation failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="تعذر فهم الأمر حالياً. تحقق من اتصال خدمة الذكاء الاصطناعي ثم أعد المحاولة.")
+
 class AgentPairRequest(BaseModel):
     label: str = Field(default="Khayt browser", max_length=60)
 
