@@ -116,6 +116,68 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 .ka-send{background:#2563eb;color:#fff;min-width:72px}.ka-send:disabled{opacity:.5;cursor:wait}
 .ka-examples{font-size:10px;color:#758198;line-height:1.8;margin-top:7px}
 @media(max-width:600px){#khaytAssistantLauncher{padding:8px 10px;font-size:11px}.ka-panel{height:94vh}.ka-msg{max-width:96%}}
+
+/* Compact, focused workstation layout — visual-only overrides */
+@media (min-width: 1051px){
+ html,body{height:100%;overflow:hidden}
+ .app{height:100dvh;min-height:0;grid-template-rows:56px minmax(0,1fr) 27px}
+ .top{height:56px;min-height:56px;padding:0 14px;gap:10px}
+ .brand{min-width:142px;gap:8px;font-size:13px}
+ .logo{width:31px;height:31px;border-radius:9px;font-size:17px}
+ .brand small{font-size:9px;margin-top:2px}
+ .project-name{width:142px;padding:7px 9px;font-size:11px}
+ .top-actions{min-width:0;flex:1;gap:5px;overflow-x:auto;overflow-y:hidden;padding:3px 0;scrollbar-width:thin}
+ .top-actions .btn{padding:6px 8px;font-size:10px;border-radius:7px}
+ .layout{height:calc(100dvh - 83px);min-height:0;grid-template-columns:190px minmax(0,1fr);overflow:hidden}
+ .nav{padding:12px 9px;overflow-y:auto}
+ .nav-title{padding:4px 8px 10px;font-size:9px}
+ .step{gap:8px;padding:8px 9px;margin-bottom:3px;font-size:11px;line-height:1.4;border-radius:8px}
+ .step .num{width:23px;height:23px;border-radius:7px;font-size:10px}
+ .center{min-height:0;overflow:hidden}
+ .stage-head{min-height:57px;padding:8px 14px 7px}
+ .stage-head h1{font-size:16px;margin:0 0 3px}
+ .stage-head p{font-size:10px}
+ .stage-actions .btn{padding:6px 9px}
+ .workarea{min-height:0;overflow:hidden;grid-template-columns:minmax(0,1fr) 248px;gap:9px;padding:0 11px 11px}
+ .canvas-card,.props{min-height:0;height:100%;border-radius:11px}
+ .canvas-toolbar{min-height:37px;padding:5px 7px;gap:5px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ .canvas-toolbar .btn,.canvas-toolbar .tool{flex:0 0 auto;padding:6px 8px;font-size:10px;border-radius:7px}
+ .canvas-toolbar .hint{white-space:nowrap;font-size:9px}
+ .canvas-wrap{min-height:0;padding:10px}
+ .canvas-wrap canvas{width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain}
+ .canvas-hint{font-size:9px;padding:5px 8px;bottom:10px;right:10px}
+ .canvas-footer{padding:7px 10px;gap:12px;font-size:10px}
+ .props{padding:11px;overflow:auto}
+ .props h3{font-size:12px;margin-bottom:10px}
+ .group{padding-bottom:10px;margin-bottom:10px}
+ .group-title{font-size:10px;margin-bottom:7px}
+ .field{margin-bottom:7px}
+ .field label{font-size:10px;margin-bottom:4px}
+ .field input:not([type=checkbox]):not([type=range]),.field select{padding:7px;font-size:11px}
+ .hint{padding:7px;font-size:9px;line-height:1.5}
+ .object-list{max-height:125px}
+ .object-row{padding:6px;font-size:10px}
+ .bottom{min-height:27px;padding:0 13px;font-size:9px}
+}
+@media (min-width:1051px) and (max-width:1350px){
+ .top-actions .btn{padding:5px 6px;font-size:9px}
+ .brand{min-width:125px}
+ .project-name{width:120px}
+ .layout{grid-template-columns:174px minmax(0,1fr)}
+ .workarea{grid-template-columns:minmax(0,1fr) 225px;padding-left:8px;padding-right:8px}
+ .nav{padding-left:7px;padding-right:7px}
+ .step{font-size:10px}
+}
+@media (max-width:1050px){
+ .top{gap:8px}
+ .top-actions{flex-wrap:nowrap;overflow-x:auto}
+ .stage-head{padding:11px 14px}
+ .workarea{gap:10px}
+ .canvas-toolbar{flex-wrap:nowrap;overflow-x:auto}
+ .canvas-toolbar .btn{flex:0 0 auto}
+ .props{padding:12px}
+}
+
 </style></head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo">✳</div><div>خيط 3D<small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><button class="btn" id="samaiLogoBtn">✿ إنشاء شعار السامعي</button><button class="btn" id="repairSamaiTextBtn">تحسين كتابة السامعي</button><button class="btn" id="repairSamaiShapesBtn">إصلاح أشكال الشعار</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
