@@ -94,7 +94,29 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 @media(max-width:1050px){.layout{grid-template-columns:190px minmax(0,1fr)}.workarea{grid-template-columns:1fr}.props{grid-column:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-height:0}.props>h3{grid-column:1/-1}.canvas-card{min-height:520px}}
 @media(max-width:760px){.app{display:block}.top{position:relative;height:auto;min-height:64px;flex-wrap:wrap;padding:10px 12px}.brand{min-width:0;flex:1}.project-name{width:145px}.top-actions{width:100%;margin:0;padding-bottom:2px}.layout{display:flex;flex-direction:column}.nav{display:flex;overflow-x:auto;padding:8px;background:#111827;border:0}.nav-title{display:none}.step{min-width:145px;margin:0 3px}.stage-head{padding:14px 12px}.stage-head h1{font-size:17px}.workarea{padding:0 9px 12px;gap:10px}.canvas-card{min-height:440px}.canvas-toolbar{overflow-x:auto;flex-wrap:nowrap}.canvas-toolbar .btn{flex:none}.props{display:block;padding:13px;min-height:0}.bottom{min-height:34px;overflow-x:auto;white-space:nowrap}.canvas-wrap{padding:9px}}
 
-.image-import-empty{position:absolute;inset:12px;z-index:3;display:grid;place-items:center;background:#f8faffee;border:2px dashed #9bb6e8;border-radius:14px}.image-import-card{width:min(520px,92%);padding:30px 24px;text-align:center;background:#fff;border:1px solid #dce5f2;border-radius:16px;box-shadow:0 12px 36px #17203312}.image-import-icon{width:58px;height:58px;margin:0 auto 14px;border-radius:16px;display:grid;place-items:center;background:#eaf1ff;color:#2563eb;font-size:30px}.image-import-card h2{margin:0 0 9px;font-size:19px;color:#172033}.image-import-card p{margin:0 auto 18px;max-width:390px;color:#68758a;line-height:1.9;font-size:12px}.image-import-card small{display:block;margin-top:13px;color:#8491a4;font-size:10px}.trace-view-controls{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:8px}.trace-view-controls .btn{font-size:11px}.trace-view-controls .btn.active{background:#172033;color:#fff;border-color:#172033}.trace-view-help{font-size:10px;color:#64748b;text-align:center;margin-top:6px;line-height:1.6} .khayt-agent-chip{font-size:10px;color:#176447;background:#eaf5ef;border:1px solid #cce6d7;border-radius:7px;padding:6px 8px;direction:ltr;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}</style></head>
+.image-import-empty{position:absolute;inset:12px;z-index:3;display:grid;place-items:center;background:#f8faffee;border:2px dashed #9bb6e8;border-radius:14px}.image-import-card{width:min(520px,92%);padding:30px 24px;text-align:center;background:#fff;border:1px solid #dce5f2;border-radius:16px;box-shadow:0 12px 36px #17203312}.image-import-icon{width:58px;height:58px;margin:0 auto 14px;border-radius:16px;display:grid;place-items:center;background:#eaf1ff;color:#2563eb;font-size:30px}.image-import-card h2{margin:0 0 9px;font-size:19px;color:#172033}.image-import-card p{margin:0 auto 18px;max-width:390px;color:#68758a;line-height:1.9;font-size:12px}.image-import-card small{display:block;margin-top:13px;color:#8491a4;font-size:10px}.trace-view-controls{display:flex;gap:7px;justify-content:center;flex-wrap:wrap;margin-top:8px}.trace-view-controls .btn{font-size:11px}.trace-view-controls .btn.active{background:#172033;color:#fff;border-color:#172033}.trace-view-help{font-size:10px;color:#64748b;text-align:center;margin-top:6px;line-height:1.6} .khayt-agent-chip{font-size:10px;color:#176447;background:#eaf5ef;border:1px solid #cce6d7;border-radius:7px;padding:6px 8px;direction:ltr;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+<style>
+#khaytAssistantLauncher{position:fixed;left:22px;bottom:54px;z-index:80;border:0;border-radius:999px;background:#174ea6;color:#fff;padding:12px 18px;font:700 13px Tahoma,Arial;box-shadow:0 8px 28px #173f2e35;cursor:pointer}
+#khaytAssistantModal{position:fixed;inset:0;z-index:150;background:#10182888;display:none;place-items:center;padding:16px;font-family:Tahoma,Arial}
+#khaytAssistantModal.open{display:grid}
+.ka-panel{width:min(620px,96vw);height:min(720px,92vh);background:#fff;border-radius:18px;box-shadow:0 24px 80px #0004;display:flex;flex-direction:column;overflow:hidden;border:1px solid #dce3ec}
+.ka-head{padding:15px 18px;background:#142d50;color:#fff;display:flex;align-items:center;gap:12px}
+.ka-head strong{font-size:15px}.ka-head small{display:block;color:#c5d6ef;font-size:10px;margin-top:4px}
+.ka-close{margin-right:auto;border:1px solid #ffffff55;background:#ffffff14;color:white;border-radius:8px;padding:7px 11px;cursor:pointer}
+.ka-messages{flex:1;overflow:auto;padding:16px;background:#f5f7fb;display:flex;flex-direction:column;gap:10px}
+.ka-msg{max-width:88%;padding:11px 13px;border-radius:13px;font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.ka-msg.assistant{align-self:flex-start;background:#fff;border:1px solid #e1e7ef;color:#263449;border-top-right-radius:4px}
+.ka-msg.user{align-self:flex-end;background:#e8f0ff;color:#173f7b;border:1px solid #c8d9fb;border-top-left-radius:4px}
+.ka-plan{align-self:stretch;background:#fff;border:1px solid #c9d7eb;border-radius:12px;padding:12px;font-size:12px;line-height:1.8}
+.ka-plan strong{color:#173f7b}.ka-plan-actions{display:flex;gap:8px;margin-top:10px}
+.ka-plan-actions button,.ka-send{border:0;border-radius:8px;padding:9px 13px;font:700 11px Tahoma;cursor:pointer}
+.ka-approve{background:#176447;color:#fff}.ka-cancel{background:#eef2f7;color:#475569}
+.ka-compose{padding:12px;border-top:1px solid #e3e8ef;background:#fff}
+.ka-compose-row{display:flex;gap:8px}.ka-compose textarea{flex:1;min-width:0;min-height:48px;max-height:120px;resize:vertical;border:1px solid #d5deeb;border-radius:10px;padding:10px;font:12px Tahoma;direction:rtl}
+.ka-send{background:#2563eb;color:#fff;min-width:72px}.ka-send:disabled{opacity:.5;cursor:wait}
+.ka-examples{font-size:10px;color:#758198;line-height:1.8;margin-top:7px}
+@media(max-width:600px){#khaytAssistantLauncher{left:10px;bottom:42px}.ka-panel{height:94vh}.ka-msg{max-width:96%}}
+</style></head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo">✳</div><div>خيط 3D<small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><button class="btn" id="samaiLogoBtn">✿ إنشاء شعار السامعي</button><button class="btn" id="repairSamaiTextBtn">تحسين كتابة السامعي</button><button class="btn" id="repairSamaiShapesBtn">إصلاح أشكال الشعار</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
 <div class="layout"><nav class="nav"><div class="nav-title">مراحل العمل — من البداية إلى الإنتاج</div><button class="step active" data-step="0"><span class="num">1</span> إعداد المشروع والقماش</button><button class="step" data-step="1"><span class="num">2</span> استيراد الصورة وتجهيزها</button><button class="step" data-step="2"><span class="num">3</span> رسم الأشكال والمسارات</button><button class="step" data-step="3"><span class="num">4</span> التعبئة المعقدة والحصير</button><button class="step" data-step="4"><span class="num">5</span> مدخلات A / B / C والساتان</button><button class="step" data-step="5"><span class="num">6</span> الخطوط والزخارف</button><button class="step" data-step="6"><span class="num">7</span> الأبليك ثلاثي المراحل</button><button class="step" data-step="7"><span class="num">8</span> محاكاة الغرز والمراجعة</button><button class="step" data-step="8"><span class="num">9</span> التصدير والإنتاج</button><button class="step" data-step="9"><span class="num">10</span> تخطيط القماش والقص</button></nav>
@@ -901,4 +923,77 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
 })();
 </script>
 
+
+<button id="khaytAssistantLauncher" type="button">✦ مساعد خيط الذكي</button>
+<div id="khaytAssistantModal" aria-hidden="true">
+ <section class="ka-panel" role="dialog" aria-modal="true" aria-label="مساعد خيط 3D">
+  <header class="ka-head"><div style="font-size:25px">✳</div><div><strong>مساعد خيط 3D</strong><small>يفهم أوامرك وينفذ الأدوات المسموح بها بعد موافقتك</small></div><button class="ka-close" id="kaClose" type="button">إغلاق</button></header>
+  <div class="ka-messages" id="kaMessages"><div class="ka-msg assistant">مرحباً بك. أستطيع قراءة حالة المشروع وفحص التصميم والتنقل بين المراحل واختيار الأدوات وعرض المسارات وإعادة حساب الغرز وحفظ نسخة من المشروع. لن أنفذ أي تغيير قبل موافقتك.</div></div>
+  <div class="ka-compose"><div class="ka-compose-row"><textarea id="kaInput" placeholder="اكتب أمرك هنا... مثال: افحص التصميم الحالي"></textarea><button class="ka-send" id="kaSend" type="button">إرسال</button></div><div class="ka-examples">أمثلة: «ما حالة المشروع؟» · «انتقل إلى المرحلة 8» · «اعرض المسارات» · «افحص التصميم»</div></div>
+ </section>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const modal=$('khaytAssistantModal'),messages=$('kaMessages'),input=$('kaInput'),send=$('kaSend');
+ const API='https://khayt-ai.onrender.com';
+ let pendingPlan=null,busy=false;
+ const toolNames={select:'التحديد',nodes:'تحرير النقاط',fusion:'Fusion Fill',complex:'التعبئة المعقدة',inputA:'مدخل A',inputB:'مدخل B',inputC:'مدخل C',run:'غرزة جارية',triple:'غرزة ثلاثية',motifLine:'خط زخرفي',backstitch:'غرزة خلفية',satinWide:'ساتان عريض',applique:'أبليك',circle:'دائرة',star:'نجمة',ring:'حلقة',erase:'المسح'};
+ function addMessage(text,who='assistant'){const el=document.createElement('div');el.className='ka-msg '+who;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el}
+ function show(){modal.classList.add('open');modal.setAttribute('aria-hidden','false');input.focus()}
+ function hide(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true')}
+ $('khaytAssistantLauncher').onclick=show;$('kaClose').onclick=hide;
+ modal.addEventListener('click',e=>{if(e.target===modal)hide()});
+ function planLabel(p){switch(p.action){case 'status':return 'قراءة حالة المشروع';case 'inspect':return 'فحص عناصر التصميم وجودة الغرز';case 'go_to_step':return 'الانتقال إلى المرحلة '+p.args.step;case 'set_tool':return 'اختيار أداة '+(toolNames[p.args.tool]||p.args.tool);case 'show_trace':return 'عرض '+({compare:'المقارنة',paths:'المسارات',source:'الصورة الأصلية'}[p.args.mode]||p.args.mode);case 'recalculate':return 'إعادة حساب الغرز';case 'save_project':return 'تنزيل نسخة JSON من المشروع';default:return 'طلب توضيح';}}
+ function renderPlan(plan){
+  pendingPlan=plan;const card=document.createElement('div');card.className='ka-plan';
+  const title=document.createElement('strong');title.textContent='الإجراء المقترح: '+planLabel(plan);card.appendChild(title);
+  const desc=document.createElement('div');desc.textContent=plan.explanation||'هذا ما فهمته من طلبك.';card.appendChild(desc);
+  const note=document.createElement('div');note.style.cssText='color:#738096;font-size:10px;margin-top:5px';note.textContent=plan.requires_confirmation?'لن ينفذ إلا بعد ضغطك على موافقة.':'هذا استعلام للقراءة فقط.';card.appendChild(note);
+  const actions=document.createElement('div');actions.className='ka-plan-actions';
+  const ok=document.createElement('button');ok.className='ka-approve';ok.textContent=plan.requires_confirmation?'موافقة وتنفيذ':'تنفيذ الاستعلام';ok.onclick=()=>executePlan(plan,card);
+  const cancel=document.createElement('button');cancel.className='ka-cancel';cancel.textContent='إلغاء';cancel.onclick=()=>{pendingPlan=null;card.remove();addMessage('تم إلغاء الإجراء.','assistant')};
+  actions.append(ok,cancel);card.appendChild(actions);messages.appendChild(card);messages.scrollTop=messages.scrollHeight;
+ }
+ async function executePlan(p,card){
+  const a=window.KhaytAgent;if(!a){addMessage('واجهة التحكم غير جاهزة. أعد تحميل صفحة خيط 3D.');return}
+  const buttons=card.querySelectorAll('button');buttons.forEach(b=>b.disabled=true);
+  try{
+   let result;
+   switch(p.action){
+    case 'status':result=a.status();break;
+    case 'inspect':result=a.inspect();break;
+    case 'go_to_step':result=a.goToStep(p.args.step-1);break;
+    case 'set_tool':result=a.setTool(p.args.tool);break;
+    case 'show_trace':result=a.showTrace(p.args.mode);break;
+    case 'recalculate':result=a.recalculate();break;
+    case 'save_project':result=a.saveProject();break;
+    default:throw new Error('لم أتعرف على الإجراء. أعد صياغة طلبك.');
+   }
+   pendingPlan=null;card.remove();
+   if(p.action==='inspect'){
+    const objs=result.objects||[],issues=result.qualityIssues||[];
+    addMessage('نتيجة الفحص:\nعدد العناصر: '+objs.length+'\nعدد الغرز: '+(result.status?.stitches??0)+'\nملاحظات الجودة: '+issues.length+'\n'+(issues.slice(0,8).map(x=>'• '+(typeof x==='string'?x:JSON.stringify(x))).join('\n')||'لا توجد ملاحظات مسجلة.'));
+   }else if(p.action==='status'){
+    addMessage('حالة خيط 3D:\nالمشروع: '+result.project+'\nالمرحلة الحالية: '+(result.step+1)+'\nعدد العناصر: '+result.objects+'\nعدد الغرز: '+result.stitches+'\nالصورة محملة: '+(result.imageLoaded?'نعم':'لا')+'\nالتتبع قيد التنفيذ: '+(result.traceBusy?'نعم':'لا'));
+   }else addMessage('تم تنفيذ الأمر بنجاح.\n'+(p.action==='save_project'?'سيبدأ تنزيل ملف المشروع JSON.':p.action==='go_to_step'?'أصبحت في المرحلة '+p.args.step+'.':p.action==='set_tool'?'الأداة المختارة: '+(toolNames[p.args.tool]||p.args.tool):p.action==='show_trace'?'تم تغيير طريقة عرض الصورة والمسارات.':p.action==='recalculate'?'أعيد حساب الغرز.':''));
+  }catch(e){addMessage('تعذر تنفيذ الأمر: '+(e.message||e));buttons.forEach(b=>b.disabled=false)}
+ }
+ async function submit(){
+  const message=input.value.trim();if(!message||busy)return;
+  addMessage(message,'user');input.value='';busy=true;send.disabled=true;send.textContent='...';
+  try{
+   const status=window.KhaytAgent?.status?.()||{};
+   const res=await fetch(API+'/api/assistant/interpret',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({message,status})});
+   const data=await res.json().catch(()=>({}));
+   if(!res.ok)throw new Error(data.detail||'تعذر الوصول إلى المساعد (HTTP '+res.status+')');
+   if(!data.plan)throw new Error('لم يرجع المساعد خطة تنفيذ واضحة.');
+   if(data.plan.action==='help'){addMessage(data.plan.explanation||'يمكنني فحص التصميم، قراءة الحالة، الانتقال بين المراحل، اختيار أداة، عرض المسارات، إعادة الحساب أو حفظ نسخة من المشروع.');}
+   else renderPlan(data.plan);
+  }catch(e){addMessage('تعذر فهم الطلب: '+e.message+'\nتأكد من أن خادم خيط AI يعمل وأن خدمة Cloudflare AI متاحة.')}
+  finally{busy=false;send.disabled=false;send.textContent='إرسال';input.focus()}
+ }
+ send.onclick=submit;input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();submit()}});
+})();
+</script>
 </body></html>
