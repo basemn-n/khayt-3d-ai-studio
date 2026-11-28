@@ -1,0 +1,156 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Khayt 3D Scoped Studio Control",
+    "version": "1.0.0",
+    "description": "Authenticated allowlisted actions for the Khayt 3D embroidery studio. This API cannot execute arbitrary code or control the user's computer."
+  },
+  "servers": [
+    {
+      "url": "https://khayt-3d-ai.onrender.com"
+    }
+  ],
+  "security": [
+    {
+      "BearerAuth": []
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "CommandRequest": {
+        "type": "object",
+        "required": [
+          "browser_id",
+          "action"
+        ],
+        "properties": {
+          "browser_id": {
+            "type": "string",
+            "minLength": 32
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "status",
+              "go_to_step",
+              "set_tool",
+              "show_trace",
+              "inspect",
+              "recalculate"
+            ]
+          },
+          "args": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "PairRequest": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 60
+          }
+        }
+      },
+      "CommandAccepted": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "command_id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/agent/health": {
+      "get": {
+        "operationId": "checkKhaytRelay",
+        "security": [],
+        "summary": "Check whether the Khayt command relay is configured",
+        "responses": {
+          "200": {
+            "description": "Relay health"
+          }
+        }
+      }
+    },
+    "/api/agent/commands": {
+      "post": {
+        "operationId": "sendKhaytStudioCommand",
+        "summary": "Send one allowlisted command to the paired Khayt 3D studio tab",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommandRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Command queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommandAccepted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid bearer token"
+          },
+          "404": {
+            "description": "Studio tab not paired"
+          }
+        }
+      }
+    },
+    "/api/agent/commands/{command_id}": {
+      "get": {
+        "operationId": "getKhaytCommandResult",
+        "summary": "Read the result of a previously queued command",
+        "parameters": [
+          {
+            "name": "command_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "browser_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pending or completed command result"
+          }
+        }
+      }
+    }
+  }
+}
