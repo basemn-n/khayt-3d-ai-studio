@@ -1002,10 +1002,19 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             return []
         neighbors = {}
         for y, x in coords:
-            neighbors[(y, x)] = [
-                (y+dy, x+dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)
-                if (dy or dx) and (y+dy, x+dx) in coords
-            ]
+            adjacent = []
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    q = (y + dy, x + dx)
+                    if not (dy or dx) or q not in coords:
+                        continue
+                    # Avoid diagonal shortcuts across an existing orthogonal
+                    # connection; they create false graph junctions and fragment
+                    # smooth embroidery strokes into many tiny paths.
+                    if dy and dx and ((y, x + dx) in coords or (y + dy, x) in coords):
+                        continue
+                    adjacent.append(q)
+            neighbors[(y, x)] = adjacent
         visited = set()
         paths = []
 
@@ -1032,7 +1041,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                 edge = tuple(sorted((node, nxt)))
                 if edge not in visited:
                     path = walk(node, nxt)
-                    if len(path) >= 5:
+                    if len(path) >= 4:
                         paths.append(np.asarray([(p[1], p[0]) for p in path], dtype=np.float32))
         # Closed loops have no endpoints; trace any remaining unvisited edges.
         for node in list(coords):
@@ -1053,7 +1062,10 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     # Scale the thin-line threshold with the processed image instead of treating
     # every component under a fixed 6 px as a centerline. Small closed loops must
     # remain filled regions even when their outline stroke itself is narrow.
-    thin_width_limit = max(5.0, min(8.0, max(h, w) * 0.005))
+    # Fine outline artwork must be skeletonized rather than treated as one
+    # filled silhouette. The previous 5 px threshold rejected this 6 px motif.
+    thin_width_limit = max(7.0, min(8.0, max(h, w) * 0.015))
+    ignored_footer_text = 0
     component_count, component_labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
 
     for component_id in range(1, component_count):
@@ -1064,6 +1076,14 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             break
         area_px = int(stats[component_id, cv2.CC_STAT_AREA])
         if area_px < 3:
+            continue
+        component_top = y0 + int(stats[component_id, cv2.CC_STAT_TOP])
+        component_width = int(stats[component_id, cv2.CC_STAT_WIDTH])
+        component_height = int(stats[component_id, cv2.CC_STAT_HEIGHT])
+        # Ignore tiny caption/metadata glyphs confined to the bottom footer;
+        # preserve small details elsewhere in the actual artwork.
+        if component_top >= int(original_h * 0.90) and component_height <= 8 and component_width <= 80:
+            ignored_footer_text += 1
             continue
         component = np.where(component_labels == component_id, 255, 0).astype(np.uint8)
         distance = cv2.distanceTransform(component, cv2.DIST_L2, 5)
@@ -1217,6 +1237,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "closed_outline_fills": closed_outline_fills,
         "thin_stroke_threshold_px": round(thin_width_limit, 2),
         "connected_components": component_count - 1,
+        "ignored_footer_text_components": ignored_footer_text,
         "source_preserved": False,
         "quality_note": (
             "تم تحويل الرسم إلى الأسود. تُحوّل الحدود المغلقة إلى مساحات تعبئة حتى عندما يكون سمك حدّها رفيعاً، "
