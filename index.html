@@ -392,7 +392,253 @@ body{background:linear-gradient(145deg,#f5f7fb 0%,#edf2f8 100%)!important;color:
 .canvas-card,.props{box-shadow:0 6px 22px #1720330a}
 .canvas-toolbar{position:sticky;top:0;z-index:4}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-<style></style></head>
+<style>
+/* KHAYT 3D — cohesive premium embroidery workstation */
+:root{
+ --bg:#edf1f6;--paper:#fff;--ink:#17243a;--muted:#718096;--line:#dbe3ed;
+ --green:#087f73;--mint:#e5f5f1;--dark:#142238;--gold:#c18a43;--red:#c2413b;
+ --accent:#315bd6;--accent-soft:#edf2ff;--teal:#087f73
+}
+html{background:var(--bg);scroll-behavior:smooth}
+body{margin:0;background:linear-gradient(135deg,#f3f5f9 0%,#e9eef5 100%);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:13px}
+button,input,select,textarea{font:inherit}
+button,.btn,.step,.tool{ -webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #94b8ff!important;outline-offset:2px!important}
+.app{min-height:100dvh!important;display:grid;grid-template-rows:auto minmax(0,1fr) 34px!important;background:transparent}
+.top{
+ position:relative!important;top:auto!important;z-index:30;min-height:92px;height:auto!important;
+ display:flex!important;flex-wrap:wrap!important;align-content:center;align-items:center;
+ gap:8px 16px!important;padding:10px 22px!important;
+ background:linear-gradient(110deg,#142238 0%,#1b2d49 72%,#203958 100%)!important;
+ color:#f7f9ff!important;border:0!important;border-bottom:3px solid #0b8c80!important;
+ box-shadow:0 7px 24px #14223824!important;backdrop-filter:none!important
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:190px!important;color:#fff!important;font-size:16px!important;font-weight:800}
+.logo{width:42px!important;height:42px!important;border-radius:13px!important;display:grid;place-items:center;
+ background:linear-gradient(145deg,#12a594,#08766d)!important;color:#fff!important;
+ box-shadow:0 5px 15px #071d2e55!important;font-size:22px!important}
+.brand small{color:#b8c8dc!important;font-size:10px!important;font-weight:500}
+.project-name{width:190px!important;max-width:28vw;padding:10px 12px!important;border-radius:10px!important;
+ background:#263a57!important;border:1px solid #49617f!important;color:#fff!important;font-weight:600}
+.project-name::placeholder{color:#c3cfdd}
+.top-actions{
+ flex:1 1 100%!important;width:100%;min-width:0;margin:0!important;padding:3px 0 0!important;
+ display:flex!important;align-items:center;justify-content:flex-start;flex-wrap:wrap!important;
+ gap:7px!important;overflow:visible!important;scrollbar-width:none
+}
+.top-actions .btn,#openProject{
+ min-height:34px;padding:8px 11px!important;border-radius:9px!important;
+ background:#263a57!important;border:1px solid #435a78!important;color:#edf3fb!important;
+ font-size:11px!important;font-weight:650!important;white-space:nowrap;
+ box-shadow:0 1px 2px #07152530!important;transition:all .16s ease
+}
+.top-actions .btn:hover,#openProject:hover{background:#334c6d!important;border-color:#7c9abe!important;transform:translateY(-1px)}
+.top-actions .btn.primary,#exportDST{background:linear-gradient(135deg,#0b9384,#08766d)!important;border-color:#0b9384!important;color:#fff!important}
+.top-actions .ai-launch{background:linear-gradient(120deg,#7654d8,#5542ad)!important;border-color:#8b76e8!important;color:#fff!important}
+#khaytAssistantLauncher{background:linear-gradient(120deg,#0b9b87,#08766d)!important;border:1px solid #28b5a2!important;color:#fff!important}
+#saveProject{border-color:#b88a43!important;color:#ffe0a7!important}
+.layout{
+ display:grid!important;grid-template-columns:238px minmax(0,1fr)!important;
+ align-items:start!important;min-height:calc(100dvh - 126px)!important;
+ overflow:visible!important;background:transparent!important
+}
+.nav{
+ position:sticky!important;top:0!important;align-self:start!important;height:calc(100dvh - 126px)!important;
+ min-height:620px;padding:20px 13px!important;overflow-y:auto!important;
+ background:linear-gradient(180deg,#17263e 0%,#111f34 100%)!important;
+ border:0!important;border-left:1px solid #263c59!important;box-shadow:inset -1px 0 #ffffff0b!important
+}
+.nav-title{padding:6px 10px 16px!important;color:#a9bad0!important;font-size:10px!important;font-weight:800!important;letter-spacing:.25px}
+.step{
+ display:flex!important;align-items:center!important;gap:10px!important;width:100%;min-height:45px;
+ padding:8px 10px!important;margin:0 0 5px!important;border:1px solid transparent!important;
+ border-radius:10px!important;background:transparent!important;color:#c4d0df!important;
+ font-size:11px!important;font-weight:550!important;line-height:1.55;text-align:right;
+ transition:background .16s,border-color .16s,transform .16s
+}
+.step:hover{background:#ffffff0c!important;border-color:#ffffff16!important;color:#fff!important;transform:translateX(-2px)}
+.step .num{display:grid;place-items:center;flex:none;width:27px!important;height:27px!important;
+ border-radius:8px!important;background:#2a3d58!important;color:#d6e0ed!important;font-size:10px!important;font-weight:800}
+.step.active{background:linear-gradient(105deg,#285cc2,#25488e)!important;border-color:#5b88dc!important;
+ color:#fff!important;box-shadow:0 5px 16px #071a3745,inset -3px 0 #55d1bd!important;font-weight:800!important}
+.step.active .num{background:#fff!important;color:#244c9d!important}
+.step.done .num{background:#14594f!important;color:#8ce4d2!important}
+.center{min-width:0!important;padding:0 20px 24px!important;overflow:visible!important;background:transparent!important}
+.stage-head{
+ display:flex;align-items:center;justify-content:space-between;gap:14px;
+ margin:17px 0 14px!important;padding:15px 19px!important;min-height:78px;
+ background:#fff!important;border:1px solid #dce4ef!important;border-radius:14px!important;
+ box-shadow:0 4px 18px #1422380a!important
+}
+.stage-head h1{margin:0 0 5px!important;color:#17243a!important;font-size:19px!important;font-weight:800!important;letter-spacing:-.25px}
+.stage-head p{margin:0!important;color:#718096!important;font-size:11px!important;line-height:1.8}
+.stage-actions{display:flex;gap:7px!important;flex:none}
+.btn{
+ border:1px solid #d9e2ed!important;border-radius:9px!important;background:#fff!important;
+ color:#34445b!important;padding:8px 11px!important;font-size:11px!important;font-weight:650!important;
+ transition:background .16s,border-color .16s,box-shadow .16s,transform .16s
+}
+.btn:hover{background:#f3f6fb!important;border-color:#a9bdd7!important}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:linear-gradient(135deg,#3768df,#2853bd)!important;border-color:#315bd6!important;color:#fff!important;box-shadow:0 3px 9px #315bd624!important}
+.btn.danger{color:#b42318!important}
+#nextStep{background:linear-gradient(120deg,#0b9384,#08766d)!important;border-color:#087f73!important;color:#fff!important}
+.workarea{
+ display:grid!important;grid-template-columns:minmax(0,1fr) 302px!important;gap:14px!important;
+ padding:0!important;min-width:0;min-height:0!important;align-items:start!important;overflow:visible!important
+}
+.canvas-card,.props{
+ min-width:0;background:#fff!important;border:1px solid #dce4ef!important;border-radius:15px!important;
+ box-shadow:0 7px 24px #1422380c!important
+}
+.canvas-card{display:flex;flex-direction:column;min-height:680px!important;height:auto!important;overflow:hidden!important}
+.canvas-toolbar{
+ display:flex!important;align-items:center;gap:6px!important;flex-wrap:nowrap!important;
+ min-height:43px;padding:7px 10px!important;background:#f7f9fc!important;
+ border-bottom:1px solid #e7edf4!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:thin
+}
+.canvas-toolbar:nth-child(2){background:#fff!important;min-height:39px}
+.canvas-toolbar:nth-child(3){background:#f7f9fc!important;min-height:40px}
+.canvas-toolbar .btn,.canvas-toolbar .tool{
+ flex:0 0 auto;padding:7px 9px!important;border:1px solid #dce4ee!important;border-radius:8px!important;
+ background:#fff!important;color:#47566d!important;font-size:10px!important;font-weight:650!important;
+ white-space:nowrap;box-shadow:none!important
+}
+.canvas-toolbar .btn:hover{background:#edf3ff!important;border-color:#a9c1ed!important;color:#2855bd!important}
+.canvas-toolbar .tool.active{background:#e9f0ff!important;border-color:#89aaf0!important;
+ color:#214db2!important;box-shadow:inset 0 0 0 1px #c7d8ff!important}
+.canvas-toolbar .btn.danger{color:#b42318!important}
+#viewZoomBar{position:relative!important;background:#fff!important}
+#viewZoomBar .hint{margin:0!important;padding:6px 8px!important;background:#f2f6fb!important}
+.canvas-wrap{
+ position:relative;display:grid;place-items:center;flex:1 1 auto;min-height:530px!important;
+ padding:22px!important;background-color:#eef2f7!important;
+ background-image:linear-gradient(#d5deea66 1px,transparent 1px),linear-gradient(90deg,#d5deea66 1px,transparent 1px)!important;
+ background-size:24px 24px!important
+}
+.canvas-wrap canvas{
+ max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:1/1;
+ background:#fff!important;border:1px solid #d5deea!important;border-radius:5px!important;
+ box-shadow:0 12px 32px #14223820!important;touch-action:none
+}
+.canvas-hint{position:absolute;right:16px!important;bottom:15px!important;max-width:calc(100% - 32px);
+ padding:7px 10px!important;border:1px solid #dce4ef!important;border-radius:8px!important;
+ background:#fffffff0!important;color:#52637b!important;font-size:10px!important;box-shadow:0 3px 10px #1422380c!important}
+.canvas-footer{
+ display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px!important;min-height:43px;
+ padding:9px 14px!important;background:#fff!important;border-top:1px solid #e7edf4!important;
+ color:#718096!important;font-size:10px!important
+}
+.canvas-footer b{color:#263b58!important;font-weight:800}
+.canvas-footer .pill{background:#e9f0ff!important;color:#2855bd!important;font-weight:750}
+.props{
+ position:sticky!important;top:14px!important;align-self:start!important;
+ height:auto!important;max-height:calc(100dvh - 28px)!important;overflow-y:auto!important;
+ overscroll-behavior:contain;padding:15px!important
+}
+.props h3{margin:0 0 13px!important;padding:2px 2px 12px!important;border-bottom:1px solid #e9eef4!important;
+ color:#1b2b43!important;font-size:14px!important;font-weight:850!important}
+.group{padding:0 0 13px!important;margin:0 0 13px!important;border-bottom:1px solid #e9eef4!important}
+.group:last-child{border-bottom:0!important}
+.group-title{margin-bottom:9px!important;color:#344b68!important;font-size:11px!important;font-weight:800!important}
+.field{margin-bottom:9px!important}
+.field label{display:block;margin-bottom:5px!important;color:#66778e!important;font-size:10px!important;font-weight:650!important}
+.field input:not([type=checkbox]):not([type=range]),.field select,
+.props input:not([type=checkbox]):not([type=range]),.props select{
+ width:100%;min-width:0;padding:9px 10px!important;border:1px solid #d9e2ed!important;
+ border-radius:8px!important;background:#fbfcfe!important;color:#273a54!important;font-size:11px!important
+}
+.field input:focus,.field select:focus,.props input:focus,.props select:focus{
+ outline:2px solid #dbe7ff!important;border-color:#86a9eb!important
+}
+.field input[type=range],.check input{accent-color:#315bd6}
+.check{color:#52647b!important;font-size:11px!important}
+.hint{padding:9px 10px!important;border:1px solid #e5ebf3!important;border-radius:9px!important;
+ background:#f4f7fb!important;color:#687990!important;font-size:10px!important;line-height:1.75!important}
+#projectProps .field:has(#dimensionUnit){padding:10px!important;border:1px solid #dfe7f1!important;
+ border-radius:10px!important;background:linear-gradient(135deg,#f7f9fd,#eef4fb)!important}
+#dimensionUnit{font-weight:750;background:#fff!important}
+#designSizeHint{border-right:3px solid #0b9384!important}
+.object-list{display:flex;flex-direction:column;gap:6px;max-height:260px!important;overflow:auto}
+.object-row{display:flex;align-items:center;gap:8px;min-height:37px;padding:8px 9px!important;
+ border:1px solid #e0e7f0!important;border-radius:9px!important;background:#fff!important;
+ color:#3d4d64!important;font-size:10px!important}
+.object-row:hover{background:#f4f7fd!important;border-color:#afc3e7!important}
+.object-row.active{background:#eaf1ff!important;border-color:#91b0eb!important;color:#244fae!important}
+.object-row small{color:#7b8ba0!important}
+.swatch{width:27px!important;height:27px!important;outline-color:#cbd6e4!important}
+.swatch.active{outline:2px solid #315bd6!important}
+.color-row{gap:9px!important}
+.bottom{
+ position:relative!important;min-height:34px!important;display:flex;align-items:center;gap:16px;
+ padding:0 20px!important;background:#fff!important;border-top:1px solid #dce4ef!important;
+ color:#7b899c!important;font-size:10px!important
+}
+.bottom strong{color:#087f73!important}
+.toast{z-index:220!important;background:#17263e!important;border:1px solid #3b5272!important;box-shadow:0 10px 28px #14223835!important}
+.modal-box,.ai-panel,.ka-panel{border:1px solid #dce4ef!important;box-shadow:0 24px 80px #10182835!important}
+.ai-panel{border-radius:18px!important}
+.ai-head h2{color:#17243a!important}
+.ai-status.ok{background:#e8f7f2!important;color:#087f73!important}
+.layout-piece-row{border-color:#dce4ef!important;border-radius:9px!important}
+.layout-piece-row.active{border-color:#8eafe9!important;background:#edf3ff!important}
+.layout-summary{background:#f4f7fb!important;border:1px solid #e5ebf3!important;border-radius:9px!important}
+.border-sim-panel{background:#f4f7fb!important}
+.border-sim-canvas{background:#edf2f7!important;border-color:#dce4ef!important}
+.border-sim-note{background:#f3f7fb!important;color:#52647b!important}
+#khaytAssistantModal .ka-head{background:linear-gradient(110deg,#142238,#23456b)!important;border-bottom:3px solid #0b9384}
+#khaytAssistantModal .ka-approve{background:#087f73!important}
+#khaytAssistantModal .ka-send{background:#315bd6!important}
+#khaytAssistantModal .ka-msg.user{background:#edf2ff!important;color:#244fae!important}
+@media(min-width:1500px){
+ .layout{grid-template-columns:252px minmax(0,1fr)!important}
+ .center{padding-left:24px!important;padding-right:24px!important}
+ .workarea{grid-template-columns:minmax(0,1fr) 326px!important;gap:17px!important}
+ .canvas-wrap{min-height:590px!important}
+ .props{padding:17px!important}
+}
+@media(min-width:761px) and (max-width:1120px){
+ .top{padding:10px 14px!important}
+ .layout{grid-template-columns:205px minmax(0,1fr)!important}
+ .center{padding:0 12px 18px!important}
+ .workarea{grid-template-columns:minmax(0,1fr) 270px!important;gap:10px!important}
+ .nav{height:calc(100dvh - 126px);padding:14px 9px!important}
+ .step{font-size:10px!important;padding:8px!important}
+ .props{top:10px!important}
+ .canvas-wrap{min-height:450px!important;padding:12px!important}
+}
+@media(max-width:760px){
+ html,body{height:auto!important;overflow-x:hidden!important;overflow-y:auto!important}
+ .app{display:block!important;min-height:100dvh!important}
+ .top{position:relative!important;display:flex!important;flex-wrap:wrap!important;min-height:0!important;padding:10px 12px!important;gap:8px!important}
+ .brand{min-width:0!important;flex:1 1 150px!important;font-size:14px!important}
+ .logo{width:36px!important;height:36px!important}
+ .project-name{width:145px!important;max-width:42vw!important;padding:8px!important}
+ .top-actions{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;width:100%!important;padding:4px 0 8px!important}
+ .top-actions .btn,#openProject{flex:0 0 auto!important}
+ .layout{display:flex!important;flex-direction:column!important;min-height:0!important}
+ .nav{position:relative!important;top:auto!important;height:auto!important;min-height:0!important;width:100%!important;
+  display:flex!important;gap:5px!important;padding:8px!important;overflow-x:auto!important;overflow-y:hidden!important}
+ .nav-title{display:none!important}
+ .step{flex:0 0 auto!important;min-width:148px!important;min-height:42px!important;margin:0!important}
+ .center{padding:0 9px 14px!important}
+ .stage-head{margin:10px 0!important;padding:12px!important;min-height:0!important;align-items:flex-start!important;flex-wrap:wrap!important}
+ .stage-head h1{font-size:16px!important}
+ .stage-actions{width:100%;justify-content:flex-start}
+ .workarea{display:flex!important;flex-direction:column!important;gap:10px!important}
+ .canvas-card{width:100%!important;min-height:0!important}
+ .canvas-toolbar{min-height:40px!important;flex-wrap:nowrap!important;overflow-x:auto!important}
+ .canvas-toolbar .btn,.canvas-toolbar .tool{flex:0 0 auto!important}
+ .canvas-wrap{min-height:370px!important;padding:10px!important}
+ .canvas-wrap canvas{max-width:100%!important;max-height:100%!important}
+ .props{position:relative!important;top:auto!important;width:100%!important;max-height:none!important;padding:13px!important}
+ .bottom{min-height:34px!important;overflow-x:auto!important;white-space:nowrap!important}
+ .ai-compare{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
+</style></head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo">✳</div><div>خيط 3D<small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><button class="btn" id="samaiLogoBtn">✿ إنشاء شعار السامعي</button><button class="btn" id="repairSamaiTextBtn">تحسين كتابة السامعي</button><button class="btn" id="repairSamaiShapesBtn">إصلاح أشكال الشعار</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
 <div class="layout"><nav class="nav"><div class="nav-title">مراحل العمل — من البداية إلى الإنتاج</div><button class="step active" data-step="0"><span class="num">1</span> إعداد المشروع والقماش</button><button class="step" data-step="1"><span class="num">2</span> استيراد الصورة وتجهيزها</button><button class="step" data-step="2"><span class="num">3</span> رسم الأشكال والمسارات</button><button class="step" data-step="3"><span class="num">4</span> التعبئة المعقدة والحصير</button><button class="step" data-step="4"><span class="num">5</span> مدخلات A / B / C والساتان</button><button class="step" data-step="5"><span class="num">6</span> الخطوط والزخارف</button><button class="step" data-step="6"><span class="num">7</span> الأبليك ثلاثي المراحل</button><button class="step" data-step="7"><span class="num">8</span> محاكاة الغرز والمراجعة</button><button class="step" data-step="8"><span class="num">9</span> التصدير والإنتاج</button><button class="step" data-step="9"><span class="num">10</span> تخطيط القماش والقص</button></nav>
