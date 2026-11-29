@@ -1094,11 +1094,9 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             continue
         hierarchy = hierarchy[0]
 
-        # A closed outline is a connected stroke ring: its inner contour is
-        # almost as large as its outer contour. Treat that ring as the boundary
-        # of a filled embroidery region, not as a skinny RUN centerline.
-        # Genuine holes (small inner contour relative to the outer area) remain
-        # holes and are preserved below.
+        # Contour hierarchy is retained for genuinely wide filled regions.
+        # For thin components, the centerline branch below takes precedence:
+        # nested outlines are separate embroidery lines, not a solid filled area.
         closed_outline_indices: set[int] = set()
         for contour_index, contour in enumerate(contours):
             child_index = int(hierarchy[contour_index][2])
@@ -1111,9 +1109,12 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
 
         has_closed_outline = bool(closed_outline_indices)
 
-        # Only genuinely open, narrow strokes become centerline RUN paths.
-        # Closed outlines, even thin ones, are converted into filled regions.
-        if max_width <= thin_width_limit and not has_closed_outline:
+        # This reference class is a connected network of narrow ornamental
+        # strokes. Its many nested loops make RETR_TREE report a large child
+        # contour, but those are separate visible ink lines, not a filled
+        # silhouette with a hole. Preserve the centerline of every thin
+        # component (open or closed) as RUN geometry.
+        if max_width <= thin_width_limit:
             paths = skeleton_paths(component)
             for path in paths:
                 path = sample_path(path, 256, 4)
