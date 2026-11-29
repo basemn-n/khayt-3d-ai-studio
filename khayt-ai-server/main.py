@@ -1053,7 +1053,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     # Scale the thin-line threshold with the processed image instead of treating
     # every component under a fixed 6 px as a centerline. Small closed loops must
     # remain filled regions even when their outline stroke itself is narrow.
-    thin_width_limit = max(2.5, min(6.0, min(h, w) * 0.006))
+    thin_width_limit = max(5.0, min(8.0, max(h, w) * 0.005))
     component_count, component_labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
 
     for component_id in range(1, component_count):
