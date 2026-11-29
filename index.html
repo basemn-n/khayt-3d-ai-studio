@@ -1426,9 +1426,9 @@ async function exportDST(){
  const records=[];let lastColor=null,prev=null;
  S.objects.forEach(o=>{
    const ss=o.stitches||[];if(!ss.length)return;
+   if(prev){const d=Math.hypot(ss[0].x-prev.x,ss[0].y-prev.y);if(d>.2){records.push({command:'trim'});records.push({x:ss[0].x,y:ss[0].y,jump:true})}}
    if(lastColor===null)lastColor=o.color||'#176447';
    else if((o.color||'#176447')!==lastColor){records.push({command:'color',color:o.color||'#176447'});lastColor=o.color||'#176447'}
-   if(prev){const d=Math.hypot(ss[0].x-prev.x,ss[0].y-prev.y);if(d>.2){records.push({command:'trim'});records.push({x:ss[0].x,y:ss[0].y,jump:true})}}
    records.push(...ss.map(s=>({x:s.x,y:s.y,jump:!!s.jump})));
    prev=ss[ss.length-1];
  });
