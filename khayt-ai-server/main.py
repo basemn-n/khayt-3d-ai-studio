@@ -1049,6 +1049,11 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     detected_holes = 0
     preserved_holes = 0
     skeleton_path_count = 0
+    closed_outline_fills = 0
+    # Scale the thin-line threshold with the processed image instead of treating
+    # every component under a fixed 6 px as a centerline. Small closed loops must
+    # remain filled regions even when their outline stroke itself is narrow.
+    thin_width_limit = max(2.5, min(6.0, min(h, w) * 0.006))
     component_count, component_labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
 
     for component_id in range(1, component_count):
@@ -1069,8 +1074,26 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             continue
         hierarchy = hierarchy[0]
 
-        # Narrow strokes become centerline RUN paths, not two outline edges.
-        if max_width <= 6.0:
+        # A closed outline is a connected stroke ring: its inner contour is
+        # almost as large as its outer contour. Treat that ring as the boundary
+        # of a filled embroidery region, not as a skinny RUN centerline.
+        # Genuine holes (small inner contour relative to the outer area) remain
+        # holes and are preserved below.
+        closed_outline_indices: set[int] = set()
+        for contour_index, contour in enumerate(contours):
+            child_index = int(hierarchy[contour_index][2])
+            if child_index < 0:
+                continue
+            outer_area = abs(float(cv2.contourArea(contour)))
+            inner_area = abs(float(cv2.contourArea(contours[child_index])))
+            if outer_area >= 5 and inner_area / max(outer_area, 1.0) >= 0.55:
+                closed_outline_indices.add(contour_index)
+
+        has_closed_outline = bool(closed_outline_indices)
+
+        # Only genuinely open, narrow strokes become centerline RUN paths.
+        # Closed outlines, even thin ones, are converted into filled regions.
+        if max_width <= thin_width_limit and not has_closed_outline:
             paths = skeleton_paths(component)
             for path in paths:
                 path = sample_path(path, 256, 4)
@@ -1122,7 +1145,14 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                 continue
 
             holes = []
-            child = int(hierarchy[contour_index][2])
+            # For a thin closed outline, the child contour is the inside edge
+            # of the outline itself, not a cut-out in the embroidered object.
+            # Filling the outer boundary preserves the complete silhouette.
+            if contour_index not in closed_outline_indices:
+                child = int(hierarchy[contour_index][2])
+            else:
+                child = -1
+                closed_outline_fills += 1
             while child >= 0 and len(holes) < 24:
                 hole_contour = contours[child]
                 hole_area = abs(float(cv2.contourArea(hole_contour)))
@@ -1184,10 +1214,13 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "rejected_components": rejected,
         "detected_holes": detected_holes, "preserved_holes": preserved_holes,
         "skeleton_centerline_paths": skeleton_path_count,
+        "closed_outline_fills": closed_outline_fills,
+        "thin_stroke_threshold_px": round(thin_width_limit, 2),
+        "connected_components": component_count - 1,
         "source_preserved": False,
         "quality_note": (
-            "تم تجاهل ألوان الخيط وتحويل الرسم إلى الأسود. تُستخرج المساحات من حدودها، "
-            "وتُحوّل الخطوط الرفيعة إلى مسارات مركزية. قد تتأثر التفاصيل إذا كانت الصورة منخفضة الدقة أو التباين؛ "
+            "تم تحويل الرسم إلى الأسود. تُحوّل الحدود المغلقة إلى مساحات تعبئة حتى عندما يكون سمك حدّها رفيعاً، "
+            "وتُحوّل الخطوط المفتوحة الرفيعة إلى مسارات مركزية. قد تتأثر التفاصيل إذا كانت الصورة منخفضة الدقة أو التباين؛ "
             "يجب مقارنة الرسم الناتج بالصورة الأصلية قبل الاعتماد."
         ),
     }
