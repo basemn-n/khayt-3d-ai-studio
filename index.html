@@ -1456,7 +1456,7 @@ const KhaytAgent=Object.freeze({
  goToStep(n){if(!Number.isInteger(n)||n<0||n>9)throw new Error('المرحلة يجب أن تكون بين 1 و10');setStep(n);return this.status();},
  setTool(name){const allowed=['select','nodes','fusion','complex','inputA','inputB','inputC','run','triple','motifLine','backstitch','satinWide','applique','circle','star','ring','erase'];if(!allowed.includes(name))throw new Error('الأداة غير مسموحة');setTool(name);return {tool:S.tool};},
  showTrace(mode){if(!['compare','paths','source'].includes(mode))throw new Error('وضع العرض غير مسموح');setTraceView(mode);return {mode:traceViewMode,objects:traceObjects.length};},
- async analyzeImage(){if(!traceImageSource)throw new Error('ارفع صورة النقش أولاً؛ لا توجد صورة محمّلة للتحليل.');const result=await runImageTrace();if(!result?.ok)throw new Error(result?.error||'تعذر تحليل الصورة.');return result;},
+ async inspectImageTrace(){if(!traceImageSource)throw new Error('ارفع صورة النقش أولاً؛ لا توجد صورة محمّلة للفحص.');if(traceImageBusy)throw new Error('عملية التتبع قيد التنفيذ؛ انتظر انتهائها ثم أعد الفحص.');const fd=new FormData();fd.append('prompt','فحص تشخيصي فقط للصورة، دون تعديل التصميم.');fd.append('width_mm',String(readNum('fabricW',300)));fd.append('height_mm',String(readNum('fabricH',300)));fd.append('fabric',$('fabric').value);fd.append('image',traceImageSource);const response=await fetch(aiBase()+'/api/ai/design',{method:'POST',body:fd});const data=await aiReadJson(response);if(!response.ok||!Array.isArray(data.objects)||!data.trace_info)throw new Error(data.detail||'لم يرجع الخادم تقرير تشخيص صالحاً.');return {trace_info:data.trace_info,summary:data.summary||'',preview_objects:data.objects.length;},\n async analyzeImage(){if(!traceImageSource)throw new Error('ارفع صورة النقش أولاً؛ لا توجد صورة محمّلة للتحليل.');const result=await runImageTrace();if(!result?.ok)throw new Error(result?.error||'تعذر تحليل الصورة.');return result;},
  async traceImage(file){if(!(file instanceof Blob)||!/^image\/(png|jpeg|webp)$/i.test(file.type))throw new Error('أرسل ملف PNG أو JPG أو WEBP');if(traceImageBusy)throw new Error('عملية التتبع قيد التنفيذ');const im=new Image();const url=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=()=>reject(new Error('تعذر فتح الصورة'));im.src=url;});S.image=im;traceImageSource=file;$('traceImageBtn').disabled=false;$('imageTraceAction').style.display='block';$('imageImportEmpty').style.display='none';draw();await runImageTrace();return this.status();}finally{URL.revokeObjectURL(url);}},
  deduplicateTrace(){
   const seen=new Set(),kept=[],removed=[];
@@ -1653,7 +1653,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
  $('kaDesignImage').onclick=()=>{$('openAI').click();$('aiImageBtn').click();};
  $('kaInspectNow').onclick=()=>{input.value='افحص التصميم الحالي فحصاً تفصيلياً، واعرض الأخطاء وملاحظات الجودة';submit();};
  modal.addEventListener('click',e=>{if(e.target===modal)hide()});
- function planLabel(p){switch(p.action){case 'status':return 'قراءة حالة المشروع';case 'inspect':return 'فحص عناصر التصميم وجودة الغرز';case 'go_to_step':return 'الانتقال إلى المرحلة '+p.args.step;case 'set_tool':return 'اختيار أداة '+(toolNames[p.args.tool]||p.args.tool);case 'show_trace':return 'عرض '+({compare:'المقارنة',paths:'المسارات',source:'الصورة الأصلية'}[p.args.mode]||p.args.mode);case 'recalculate':return 'إعادة حساب الغرز';case 'save_project':return 'تنزيل نسخة JSON من المشروع';case 'open_image_import':return 'فتح نافذة استيراد صورة النقش';case 'analyze_image':return 'تحليل الصورة المحمّلة واستخراج مساراتها';case 'deduplicate_trace':return 'إزالة نسخ هندسة التتبع المتطابقة فقط';default:return 'طلب توضيح';}}
+ function planLabel(p){switch(p.action){case 'status':return 'قراءة حالة المشروع';case 'inspect':return 'فحص عناصر التصميم وجودة الغرز';case 'go_to_step':return 'الانتقال إلى المرحلة '+p.args.step;case 'set_tool':return 'اختيار أداة '+(toolNames[p.args.tool]||p.args.tool);case 'show_trace':return 'عرض '+({compare:'المقارنة',paths:'المسارات',source:'الصورة الأصلية'}[p.args.mode]||p.args.mode);case 'recalculate':return 'إعادة حساب الغرز';case 'save_project':return 'تنزيل نسخة JSON من المشروع';case 'open_image_import':return 'فتح نافذة استيراد صورة النقش';case 'analyze_image':return 'تحليل الصورة المحمّلة واستخراج مساراتها';case 'inspect_image':return 'فحص تشخيصي للصورة دون تغيير التصميم';case 'deduplicate_trace':return 'إزالة نسخ هندسة التتبع المتطابقة فقط';default:return 'طلب توضيح';}}
  function renderPlan(plan){
   pendingPlan=plan;const card=document.createElement('div');card.className='ka-plan';
   const title=document.createElement('strong');title.textContent='الإجراء المقترح: '+planLabel(plan);card.appendChild(title);
@@ -1679,11 +1679,15 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
     case 'save_project':result=a.saveProject();break;
     case 'open_image_import':result=a.openImageImport();break;
     case 'analyze_image':result=await a.analyzeImage();break;
+    case 'inspect_image':result=await a.inspectImageTrace();break;
     case 'deduplicate_trace':result=a.deduplicateTrace();break;
     default:throw new Error('لم أتعرف على الإجراء. أعد صياغة طلبك.');
    }
    pendingPlan=null;card.remove();
-   if(p.action==='analyze_image'){
+   if(p.action==='inspect_image'){
+    const d=result.trace_info||{};
+    addMessage('تقرير تشخيص الصورة (قراءة فقط):\nأبعاد الصورة الأصلية: '+d.source_width_px+' × '+d.source_height_px+' بكسل\nالمناطق المتصلة المكتشفة: '+d.connected_components+'\nالأشكال المستخرجة: '+d.objects+'\nمساحات التعبئة TATAMI: '+d.filled_areas+'\nالمسارات الخطية: '+d.line_paths+'\nالأجزاء التي رفضها النظام: '+d.rejected_components+'\nالمسارات المركزية المستخرجة: '+d.skeleton_centerline_paths+'\nالحدود المغلقة المعالجة كتعبئة: '+d.closed_outline_fills+'\nالفتحات المكتشفة/المحفوظة: '+d.detected_holes+' / '+d.preserved_holes+'\nحد تصنيف الخط الرفيع: '+d.thin_stroke_threshold_px+' بكسل\n\n'+(d.quality_note||result.summary||'انتهى الفحص.'));
+   }else if(p.action==='analyze_image'){
     addMessage('اكتمل تحليل الصورة واستخراج المسارات.\nعدد الكائنات المستخرجة: '+result.objects+'\nعدد الغرز المحسوبة: '+result.stitches+'\n'+result.summary);
    }else if(p.action==='inspect'){
     const objs=result.objects||[],issues=result.qualityIssues||[],tools=Object.entries(result.byTool||{}).map(([k,v])=>k+': '+v).join('، ');
