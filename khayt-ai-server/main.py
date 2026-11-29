@@ -1626,6 +1626,7 @@ async def export_embroidery(request: DSTExportRequest, format_name: str) -> Resp
     pattern += request.initial_color
     stitch_count = 0
     color_count = 0
+    trim_count = 0
 
     try:
         for item in request.stitches:
@@ -1634,6 +1635,10 @@ async def export_embroidery(request: DSTExportRequest, format_name: str) -> Resp
                     raise HTTPException(status_code=422, detail="تغيير اللون يحتاج رمز لون صالحاً.")
                 pattern += item.color
                 color_count += 1
+                continue
+            if item.command == "trim":
+                pattern.add_command(pyembroidery.TRIM)
+                trim_count += 1
                 continue
             if item.x > request.width_mm or item.y > request.height_mm:
                 raise HTTPException(status_code=422, detail="توجد غرزة خارج حدود مساحة القماش.")
@@ -1649,7 +1654,7 @@ async def export_embroidery(request: DSTExportRequest, format_name: str) -> Resp
         pattern.add_command(pyembroidery.END)
         output = io.BytesIO()
         if format_name == "dst":
-            writer(pattern, output, {"explicit_trim": True, "max_stitch": 121, "max_jump": 121})
+            writer(pattern, output, {"explicit_trim": False, "max_stitch": 121, "max_jump": 121})
         else:
             writer(pattern, output)
         content = output.getvalue()
@@ -1670,6 +1675,7 @@ async def export_embroidery(request: DSTExportRequest, format_name: str) -> Resp
             "Content-Disposition": f'attachment; filename="{safe_name}.{format_name}"',
             "X-Khayt-Stitch-Count": str(stitch_count),
             "X-Khayt-Color-Changes": str(color_count),
+            "X-Khayt-Trim-Count": str(trim_count),
             "X-Khayt-Format": format_name.upper(),
         },
     )
