@@ -638,6 +638,185 @@ button,.btn,.step,.tool{ -webkit-tap-highlight-color:transparent}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Premium drawing desk and inspector panels — refinement */
+:root{
+ --desk:#111d31;--desk2:#1a2b45;--panel:#ffffff;--panel-edge:#d7e0ec;
+ --gold:#c59a58;--gold-soft:#f8f1e5;--jade:#0c8d80;--jade-soft:#e8f6f3;
+ --blue:#315bd6;--blue-soft:#edf2ff;--text:#192940;--sub:#687a91
+}
+/* Give the drawing stage first priority */
+.workarea{
+ grid-template-columns:minmax(0,1fr) clamp(300px,25vw,360px)!important;
+ gap:16px!important;padding:0 2px 22px!important;align-items:stretch!important
+}
+.canvas-card{
+ position:relative!important;min-height:calc(100dvh - 270px)!important;
+ border:1px solid #cbd6e4!important;border-radius:17px!important;
+ background:#fff!important;box-shadow:0 12px 34px #17263e12,0 2px 6px #17263e08!important;
+ overflow:hidden!important
+}
+.canvas-toolbar{
+ min-height:48px!important;padding:8px 12px!important;gap:7px!important;
+ background:linear-gradient(180deg,#fff 0%,#f6f8fc 100%)!important;
+ border-bottom:1px solid #dfe6ef!important
+}
+.canvas-toolbar:first-child{
+ background:linear-gradient(110deg,#172941 0%,#203b5c 100%)!important;
+ border-bottom:1px solid #304b6c!important;box-shadow:inset 0 -2px #c59a58!important
+}
+.canvas-toolbar:first-child .btn,.canvas-toolbar:first-child .tool{
+ border:1px solid #526984!important;background:#2b405d!important;color:#edf4fc!important;
+ border-radius:9px!important;padding:8px 11px!important;font-size:10px!important;
+ box-shadow:0 2px 4px #07162935!important
+}
+.canvas-toolbar:first-child .btn:hover,.canvas-toolbar:first-child .tool:hover{
+ background:#385575!important;border-color:#8ca7c6!important;color:#fff!important
+}
+.canvas-toolbar:first-child .tool.active{
+ background:linear-gradient(135deg,#d6b477,#bd914d)!important;
+ border-color:#e7c991!important;color:#18263b!important;
+ box-shadow:0 3px 10px #07162935!important;font-weight:850!important
+}
+.canvas-toolbar:not(:first-child) .btn{
+ background:#fff!important;border:1px solid #dce4ef!important;color:#42546d!important;
+ border-radius:8px!important;min-width:33px
+}
+.canvas-toolbar:not(:first-child) .btn:hover{background:#f0f4fc!important;border-color:#b4c6e5!important}
+#viewZoomBar{background:#f5f7fb!important}
+#viewZoomBar strong{color:#526780!important}
+.canvas-wrap{
+ flex:1 1 600px!important;min-height:560px!important;max-height:none!important;
+ padding:30px!important;position:relative!important;isolation:isolate;
+ background-color:#e9eef5!important;
+ background-image:
+  radial-gradient(ellipse at 50% 45%,#f9fbfe 0%,#e8edf5 68%,#dfe6ef 100%)!important
+}
+.canvas-wrap:before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.55;
+ background-image:linear-gradient(#b8c6d733 1px,transparent 1px),linear-gradient(90deg,#b8c6d733 1px,transparent 1px);
+ background-size:28px 28px
+}
+.canvas-wrap canvas{
+ display:block!important;position:relative!important;max-width:100%!important;max-height:100%!important;
+ width:auto!important;height:auto!important;aspect-ratio:auto!important;object-fit:contain!important;
+ background:#fff!important;border:1px solid #cbd5e2!important;border-radius:3px!important;
+ box-shadow:0 18px 45px #1b2b4228,0 3px 8px #1b2b4218!important
+}
+.canvas-hint{
+ right:18px!important;bottom:17px!important;left:auto!important;max-width:min(420px,calc(100% - 36px));
+ padding:9px 13px!important;border:1px solid #d5dfeb!important;border-right:3px solid var(--gold)!important;
+ border-radius:10px!important;background:#ffffffed!important;color:#4e6078!important;
+ box-shadow:0 5px 18px #1b2b4214!important;font-size:10px!important;line-height:1.7!important
+}
+.canvas-footer{
+ min-height:48px!important;padding:10px 16px!important;gap:12px 25px!important;
+ background:linear-gradient(180deg,#fff,#f8fafd)!important;border-top:1px solid #e0e7f0!important;
+ color:#6b7d93!important;font-size:10px!important
+}
+.canvas-footer span{display:inline-flex;align-items:center;gap:5px}
+.canvas-footer b{color:#203650!important;font-size:11px!important}
+.canvas-footer .pill{padding:5px 9px!important;border:1px solid #c9d8f6!important;border-radius:99px!important;
+ background:#edf3ff!important;color:#315bd6!important}
+/* Right inspector: quiet luxury, clear hierarchy, independently scrollable */
+.props{
+ position:sticky!important;top:12px!important;align-self:start!important;
+ height:calc(100dvh - 150px)!important;min-height:520px!important;max-height:calc(100dvh - 150px)!important;
+ padding:0!important;overflow-y:auto!important;overflow-x:hidden!important;
+ border:1px solid #d4deea!important;border-radius:16px!important;
+ background:linear-gradient(180deg,#fff 0%,#fbfcfe 100%)!important;
+ box-shadow:0 10px 30px #17263e10!important;scrollbar-width:thin;scrollbar-color:#b8c7d9 transparent
+}
+.props::-webkit-scrollbar{width:7px}
+.props::-webkit-scrollbar-thumb{background:#c3cfdd;border-radius:9px;border:2px solid #fbfcfe}
+.props>h3{
+ position:sticky!important;top:0!important;z-index:5;margin:0!important;padding:17px 17px 15px!important;
+ background:linear-gradient(110deg,#172941 0%,#244261 100%)!important;color:#fff!important;
+ border:0!important;border-bottom:3px solid var(--gold)!important;font-size:14px!important;
+ letter-spacing:.1px!important;box-shadow:0 4px 14px #17263e1c!important
+}
+.props>.group{
+ margin:12px 12px 0!important;padding:13px!important;
+ border:1px solid #e1e8f0!important;border-radius:12px!important;
+ background:#fff!important;box-shadow:0 2px 8px #17263e06!important
+}
+.props>.group:last-child{margin-bottom:13px!important}
+.props .group-title{
+ display:flex;align-items:center;gap:8px;margin:0 0 12px!important;padding-bottom:9px!important;
+ border-bottom:1px solid #edf1f6!important;color:#253b56!important;font-size:11px!important;font-weight:850!important
+}
+.props .group-title:before{
+ content:"";display:inline-block;width:4px;height:15px;border-radius:4px;
+ background:linear-gradient(180deg,#d4b16f,#ad7c37);flex:none
+}
+.props .field{margin:0 0 11px!important}
+.props .field:last-child{margin-bottom:0!important}
+.props .field label{color:#60738a!important;font-size:10px!important;font-weight:750!important}
+.props .field input:not([type=checkbox]):not([type=range]),
+.props .field select,.props input:not([type=checkbox]):not([type=range]),.props select{
+ min-height:36px!important;padding:8px 10px!important;border:1px solid #d7e1ed!important;
+ border-radius:9px!important;background:#f9fbfd!important;color:#233750!important;
+ font-size:11px!important;box-shadow:inset 0 1px 2px #17263e05!important
+}
+.props input:focus,.props select:focus{background:#fff!important;border-color:#87a7e8!important;box-shadow:0 0 0 3px #315bd615!important}
+.props input[type=range]{width:100%;accent-color:#0c8d80}
+.props input[type=checkbox]{accent-color:#0c8d80}
+.props .two{gap:9px!important}
+.props .hint{
+ padding:10px 11px!important;border:1px solid #e4eaf2!important;border-right:3px solid #0c8d80!important;
+ border-radius:9px!important;background:#f5f8fc!important;color:#62758b!important;
+ font-size:10px!important;line-height:1.75!important
+}
+.props .object-list{gap:6px!important;max-height:230px!important}
+.props .object-row{
+ min-height:39px!important;padding:8px 10px!important;border:1px solid #e1e8f0!important;
+ border-radius:9px!important;background:#fbfcfe!important;color:#42546b!important;
+ transition:all .15s ease
+}
+.props .object-row:hover{transform:translateX(-2px);background:#f3f6fc!important;border-color:#c0cfe2!important}
+.props .object-row.active{background:#edf3ff!important;border-color:#91afe7!important;color:#244fae!important;
+ box-shadow:inset -3px 0 #315bd6!important}
+.props .swatch{width:29px!important;height:29px!important;border:2px solid #fff!important;
+ box-shadow:0 0 0 1px #cdd7e3!important;border-radius:8px!important}
+.props .swatch.active{box-shadow:0 0 0 2px #315bd6!important}
+.props .color-row{gap:9px!important;padding:3px 1px!important}
+/* Distinct panel treatments for image tracing, real dimensions and production checks */
+#projectProps .field:has(#dimensionUnit){
+ padding:12px!important;border:1px solid #d9e5f0!important;border-radius:11px!important;
+ background:linear-gradient(135deg,#f7fafc,#edf4f7)!important
+}
+#designSizeHint{border-right-color:#c59a58!important;background:#fbf7ef!important}
+#traceViewHelp,.trace-view-help{padding:10px 11px!important;border-radius:9px!important;
+ background:#f3f6fb!important;color:#61748a!important;border:1px solid #e1e8f0!important}
+.trace-view-controls{display:flex!important;flex-wrap:wrap!important;gap:7px!important}
+.trace-view-controls .btn{flex:1 1 auto!important}
+#objectManager .hint{margin-top:9px!important}
+.props .btn,.props button:not(.swatch){
+ border-radius:9px!important;font-size:10px!important;font-weight:750!important
+}
+.props .btn.primary,.props button.primary{background:linear-gradient(135deg,#0c9485,#08786f)!important;border-color:#0c8d80!important;color:#fff!important}
+.props .btn:hover,.props button:hover{filter:brightness(.98)}
+/* Main workspace proportions and tablet/mobile adaptation */
+@media(min-width:1500px){
+ .workarea{grid-template-columns:minmax(0,1fr) 370px!important;gap:18px!important}
+ .canvas-wrap{min-height:620px!important}
+ .props{height:calc(100dvh - 160px)!important;max-height:calc(100dvh - 160px)!important}
+}
+@media(min-width:761px) and (max-width:1120px){
+ .workarea{grid-template-columns:minmax(0,1fr) 280px!important;gap:10px!important}
+ .canvas-wrap{min-height:450px!important;padding:16px!important}
+ .props{height:calc(100dvh - 145px)!important;min-height:460px!important;max-height:calc(100dvh - 145px)!important}
+}
+@media(max-width:760px){
+ .workarea{display:flex!important;flex-direction:column!important;gap:12px!important}
+ .canvas-card{min-height:0!important}
+ .canvas-wrap{min-height:380px!important;flex:0 0 58vh!important;padding:12px!important}
+ .canvas-wrap canvas{max-width:100%!important;max-height:100%!important;width:auto!important;height:auto!important}
+ .props{position:relative!important;top:auto!important;height:auto!important;min-height:0!important;max-height:none!important;width:100%!important}
+ .props>h3{position:relative!important}
+ .props>.group{margin:10px!important}
+ .canvas-footer{gap:8px 13px!important}
+}
 </style></head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo">✳</div><div>خيط 3D<small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><button class="btn" id="samaiLogoBtn">✿ إنشاء شعار السامعي</button><button class="btn" id="repairSamaiTextBtn">تحسين كتابة السامعي</button><button class="btn" id="repairSamaiShapesBtn">إصلاح أشكال الشعار</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
