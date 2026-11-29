@@ -830,7 +830,7 @@ async def health() -> dict[str, Any]:
 
 
 
-def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, prompt: str = "") -> dict[str, Any]:
+def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, prompt: str = "", diagnostic_only: bool = False) -> dict[str, Any]:
     """Turn the uploaded reference into monochrome editable regions and centerline paths."""
     try:
         import cv2
@@ -1180,7 +1180,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         if len(objects) >= 250:
             break
 
-    if len(objects) < 3:
+    if len(objects) == 0 or (len(objects) < 3 and not diagnostic_only):
         logger.warning(
             "Image tracing extracted too few geometries: objects=%s components=%s rejected=%s skeleton_paths=%s image=%sx%s crop=%sx%s",
             len(objects), component_count - 1, rejected, skeleton_path_count,
@@ -1234,6 +1234,7 @@ async def create_design(
     height_mm: float = Form(default=300, gt=0, le=1200),
     fabric: str = Form(default="قماش تطريز"),
     image: UploadFile | None = File(default=None),
+    diagnostic_only: bool = Form(default=False),
 ) -> dict[str, Any]:
     prompt = prompt.strip()
     if not prompt and image is None:
@@ -1297,7 +1298,7 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
             raise HTTPException(status_code=413, detail="حجم الصورة فارغ أو يتجاوز 12 ميجابايت.")
         # Uploaded artwork is always the source of truth. Do not ask a vision model to redraw it
         # and never replace it with a stock flower/template when analysis fails.
-        return trace_line_art_image(raw_image, width_mm, height_mm, prompt)
+        return trace_line_art_image(raw_image, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
 
     geometry_schema = {
         "type": "object",
@@ -1687,8 +1688,8 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
     dedupe_intent = re.search(r"(احذف|أحذف|حذف|إزالة|ازالة|أزل|ازل|نظف|نظّف|عالج).{0,55}(التكرار|التكرارات|المكرر|المكررة|المكررات|النسخ المتطابقة)|(التكرار|التكرارات|العناصر المكررة|النسخ المتطابقة).{0,55}(احذف|أحذف|حذف|إزالة|ازالة|أزل|ازل|نظف|نظّف|عالج)", request.message)
     if dedupe_intent:
         return {"ok": True, "plan": {"action": "deduplicate_trace", "args": {}, "explanation": "إزالة هندسات التتبع المتطابقة تماماً فقط، مع الإبقاء على نسخة واحدة من كل شكل وإعادة حساب الغرز. لن يتم وصل المسارات أو تعديل هندستها.", "requires_confirmation": True}}
-    image_diagnostic_intent = re.search(r"(افحص|فحص|شخّص|شخص|حلل|تحليل|لماذا|ليش|سبب).{0,70}(الصورة|النقش|التتبع|المسارات|الخطوط|خطين)|(الصورة|النقش|التتبع|المسارات).{0,70}(افحص|فحص|شخّص|شخص|حلل|تحليل|لماذا|ليش|سبب)", request.message)
-    if image_diagnostic_intent:
+    image_diagnostic_intent = re.search(r"(افحص|فحص|شخّص|شخص|حلل|تحليل|لماذا|ليش|سبب).{0,70}(الصورة|صورة|النقش|النقشة|التتبع|المسارات|الخطوط|خطين|الخلل)|(الصورة|صورة|النقش|النقشة|التتبع|المسارات|الخلل).{0,70}(افحص|فحص|شخّص|شخص|حلل|تحليل|لماذا|ليش|سبب)", request.message)
+    if image_diagnostic_intent or (request.status.get("imageLoaded") and re.search(r"(افحص|فحص|شخّص|شخص|حلل|تحليل|لماذا|ليش|سبب|خطين|خطّين|الخلل)", request.message)):
         return {"ok": True, "plan": {"action": "inspect_image", "args": {}, "explanation": "فحص تشخيصي للصورة المحمّلة: سيعيد تشغيل خوارزمية الاستخراج في وضع القراءة فقط، ويعرض أبعاد الصورة والمناطق المتصلة والمساحات والخطوط والأجزاء المرفوضة. لن يضيف أو يحذف أو يستبدل أي عنصر في التصميم.", "requires_confirmation": False}}
     analyze_intent = re.search(r"(حلل|تحليل|افحص|فحص|تتبع|مسح).{0,35}(الصورة|صورة|النقش)|(الصورة|صورة|النقش).{0,35}(حلل|تحليل|افحص|فحص|تتبع|مسح)", request.message)
     if analyze_intent:
@@ -1696,7 +1697,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
     system_prompt = (
         "أنت مساعد تشغيل داخل برنامج خيط 3D للتطريز. حلل طلب المستخدم وأعد JSON فقط. "
         "لا تقترح إنشاء أو حذف أو تعديل هندسة التصميم ولا تشغيل أي كود. "
-        "الأوامر المسموحة action: status, inspect, go_to_step, set_tool, show_trace, recalculate, save_project, analyze_image, help. "
+        "الأوامر المسموحة action: status, inspect, inspect_image, go_to_step, set_tool, show_trace, recalculate, save_project, analyze_image, help. "
         "go_to_step args.step رقم المرحلة من 1 إلى 10. "
         "set_tool args.tool واحد من select,nodes,fusion,complex,inputA,inputB,inputC,run,triple,motifLine,backstitch,satinWide,applique,circle,star,ring,erase. "
         "show_trace args.mode واحد من compare,paths,source. "
