@@ -1019,18 +1019,34 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         paths = []
 
         def walk(start: Any, nxt: Any) -> list[Any]:
+            # Follow the skeleton through junctions instead of stopping at every
+            # degree-3/4 pixel. At a junction, continue along the straightest
+            # unused edge; this preserves long ornamental strokes in connected
+            # motifs while allowing the remaining branches to be traced later.
             path = [start, nxt]
             visited.add(tuple(sorted((start, nxt))))
             previous, current = start, nxt
-            while len(neighbors[current]) == 2:
-                options = [p for p in neighbors[current] if p != previous]
+            while True:
+                incoming = (current[1] - previous[1], current[0] - previous[0])
+                incoming_len = math.hypot(*incoming) or 1.0
+                options = []
+                for candidate in neighbors[current]:
+                    if candidate == previous:
+                        continue
+                    edge = tuple(sorted((current, candidate)))
+                    if edge in visited:
+                        continue
+                    outgoing = (candidate[1] - current[1], candidate[0] - current[0])
+                    outgoing_len = math.hypot(*outgoing) or 1.0
+                    straightness = (incoming[0] * outgoing[0] + incoming[1] * outgoing[1]) / (incoming_len * outgoing_len)
+                    options.append((straightness, candidate))
                 if not options:
                     break
-                following = options[0]
-                edge = tuple(sorted((current, following)))
-                if edge in visited:
-                    break
-                visited.add(edge)
+                # Prefer the least-curved continuation; deterministic tie-break
+                # by pixel coordinate so repeated runs produce the same stitch path.
+                options.sort(key=lambda item: (-item[0], item[1][0], item[1][1]))
+                following = options[0][1]
+                visited.add(tuple(sorted((current, following))))
                 path.append(following)
                 previous, current = current, following
             return path
@@ -1088,6 +1104,10 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         component = np.where(component_labels == component_id, 255, 0).astype(np.uint8)
         distance = cv2.distanceTransform(component, cv2.DIST_L2, 5)
         max_width = float(distance.max() * 2.0)
+        # A single thick crossing can inflate the maximum width of an otherwise
+        # thin connected ornament. Classify by the 90th-percentile stroke width
+        # so local junction blobs do not force the entire motif into polygon fill.
+        stroke_width_p90 = float(np.percentile(distance[component > 0] * 2.0, 90))
         contours, hierarchy = cv2.findContours(component, cv2.RETR_TREE, cv2.CHAIN_APPROX_NONE)
         if hierarchy is None or not contours:
             rejected += 1
@@ -1114,7 +1134,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         # contour, but those are separate visible ink lines, not a filled
         # silhouette with a hole. Preserve the centerline of every thin
         # component (open or closed) as RUN geometry.
-        if max_width <= thin_width_limit:
+        if stroke_width_p90 <= thin_width_limit:
             paths = skeleton_paths(component)
             for path in paths:
                 path = sample_path(path, 256, 4)
@@ -1237,6 +1257,8 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "skeleton_centerline_paths": skeleton_path_count,
         "closed_outline_fills": closed_outline_fills,
         "thin_stroke_threshold_px": round(thin_width_limit, 2),
+        "maximum_component_stroke_width_px": round(max_width, 2),
+        "90th_percentile_stroke_width_px": round(stroke_width_p90, 2),
         "connected_components": component_count - 1,
         "ignored_footer_text_components": ignored_footer_text,
         "source_preserved": False,
