@@ -1687,9 +1687,12 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
     dedupe_intent = re.search(r"(احذف|أحذف|حذف|إزالة|ازالة|أزل|ازل|نظف|نظّف|عالج).{0,55}(التكرار|التكرارات|المكرر|المكررة|المكررات|النسخ المتطابقة)|(التكرار|التكرارات|العناصر المكررة|النسخ المتطابقة).{0,55}(احذف|أحذف|حذف|إزالة|ازالة|أزل|ازل|نظف|نظّف|عالج)", request.message)
     if dedupe_intent:
         return {"ok": True, "plan": {"action": "deduplicate_trace", "args": {}, "explanation": "إزالة هندسات التتبع المتطابقة تماماً فقط، مع الإبقاء على نسخة واحدة من كل شكل وإعادة حساب الغرز. لن يتم وصل المسارات أو تعديل هندستها.", "requires_confirmation": True}}
+    image_diagnostic_intent = re.search(r"(افحص|فحص|شخّص|شخص|حلل|تحليل|لماذا|ليش|سبب).{0,70}(الصورة|النقش|التتبع|المسارات|الخطوط|خطين)|(الصورة|النقش|التتبع|المسارات).{0,70}(افحص|فحص|شخّص|شخص|حلل|تحليل|لماذا|ليش|سبب)", request.message)
+    if image_diagnostic_intent:
+        return {"ok": True, "plan": {"action": "inspect_image", "args": {}, "explanation": "فحص تشخيصي للصورة المحمّلة: سيعيد تشغيل خوارزمية الاستخراج في وضع القراءة فقط، ويعرض أبعاد الصورة والمناطق المتصلة والمساحات والخطوط والأجزاء المرفوضة. لن يضيف أو يحذف أو يستبدل أي عنصر في التصميم.", "requires_confirmation": False}}
     analyze_intent = re.search(r"(حلل|تحليل|افحص|فحص|تتبع|مسح).{0,35}(الصورة|صورة|النقش)|(الصورة|صورة|النقش).{0,35}(حلل|تحليل|افحص|فحص|تتبع|مسح)", request.message)
     if analyze_intent:
-        return {"ok": True, "plan": {"action": "analyze_image", "args": {}, "explanation": "تحليل الصورة المرجعية المحمّلة حالياً واستخراج المسارات الهندسية منها. لن تُستبدل الصورة أو يُنشأ نقش تخميني.", "requires_confirmation": True}}
+        return {"ok": True, "plan": {"action": "analyze_image", "args": {}, "explanation": "إعادة استخراج المسارات وإضافتها إلى مساحة التصميم بعد مراجعة النتيجة.", "requires_confirmation": True}}
     system_prompt = (
         "أنت مساعد تشغيل داخل برنامج خيط 3D للتطريز. حلل طلب المستخدم وأعد JSON فقط. "
         "لا تقترح إنشاء أو حذف أو تعديل هندسة التصميم ولا تشغيل أي كود. "
@@ -1728,7 +1731,7 @@ async def assistant_interpret(request: AssistantInterpretRequest) -> dict[str, A
         if not isinstance(plan, dict):
             raise HTTPException(status_code=502, detail="لم يرجع المساعد أمراً مفهوماً. أعد صياغة طلبك.")
         action = str(plan.get("action", "help"))
-        allowed = {"status", "inspect", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image", "deduplicate_trace", "help"}
+        allowed = {"status", "inspect", "inspect_image", "go_to_step", "set_tool", "show_trace", "recalculate", "save_project", "open_image_import", "analyze_image", "deduplicate_trace", "help"}
         if action not in allowed:
             action = "help"
         args = plan.get("args") if isinstance(plan.get("args"), dict) else {}
