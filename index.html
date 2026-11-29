@@ -817,9 +817,29 @@ button,.btn,.step,.tool{ -webkit-tap-highlight-color:transparent}
  .props>.group{margin:10px!important}
  .canvas-footer{gap:8px 13px!important}
 }
+
+/* Khayt 3D signature identity — premium threadwork studio */
+.top{min-height:76px!important;padding:0 24px!important;gap:22px!important;background:linear-gradient(110deg,#101426 0%,#17152b 58%,#21153a 100%)!important;border-bottom:1px solid #b98a42!important;box-shadow:0 8px 28px #080b1880!important}
+.brand{min-width:245px!important;gap:13px!important;color:#fff!important}
+.brand .logo{width:52px!important;height:52px!important;display:grid!important;place-items:center!important;border-radius:16px!important;background:linear-gradient(145deg,#3c1b59,#171326)!important;border:1px solid #d8b36b!important;box-shadow:0 0 0 4px #d8b36b18,0 8px 22px #0007!important;overflow:hidden}
+.brand .logo svg{width:39px;height:39px;filter:drop-shadow(0 2px 4px #0008)}
+.brand-copy{display:flex;flex-direction:column;gap:4px;white-space:nowrap}
+.brand-copy strong{font-size:22px;line-height:1;color:#f6e3b4;letter-spacing:.2px}
+.brand-copy strong b{color:#d8ad62;font-size:25px}
+.brand-copy small{color:#b8b5c9!important;font-size:10px!important;letter-spacing:.2px}
+.project-name{background:#ffffff0b!important;color:#f7f4ff!important;border:1px solid #ffffff24!important;border-radius:10px!important;height:38px!important}
+.project-name:focus{border-color:#c69a54!important;box-shadow:0 0 0 3px #c69a5425!important}
+.top-actions{gap:8px!important;align-items:center}
+.top-actions .btn{border-radius:10px!important;min-height:37px!important;padding:8px 12px!important;background:#ffffff0d!important;border:1px solid #ffffff22!important;color:#eeeaf7!important;box-shadow:none!important}
+.top-actions .btn:hover{background:#ffffff18!important;border-color:#c7a15f!important;transform:translateY(-1px)}
+.top-actions .btn.ai-launch{background:linear-gradient(135deg,#6938a1,#43246f)!important;border:1px solid #a981d0!important;color:#fff!important;box-shadow:0 5px 16px #6e3ba33d!important}
+.top-actions .btn.primary{background:linear-gradient(135deg,#d6ad65,#a77935)!important;border:1px solid #f0d39b!important;color:#21172a!important;font-weight:800!important}
+.top-actions label.btn{display:inline-flex;align-items:center}
+@media(max-width:1250px){.top{gap:12px!important;padding:0 14px!important}.brand{min-width:190px!important}.brand-copy strong{font-size:19px}.top-actions .btn{padding:7px 9px!important}}
+@media(max-width:760px){.top{padding:10px 12px!important;gap:10px!important}.brand{min-width:0!important}.brand .logo{width:42px!important;height:42px!important}.brand-copy strong{font-size:18px}.brand-copy small{font-size:9px!important}.top-actions{gap:6px!important}}
 </style></head>
 <body><div class="app">
-<header class="top"><div class="brand"><div class="logo">✳</div><div>خيط 3D<small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><button class="btn" id="samaiLogoBtn">✿ إنشاء شعار السامعي</button><button class="btn" id="repairSamaiTextBtn">تحسين كتابة السامعي</button><button class="btn" id="repairSamaiShapesBtn">إصلاح أشكال الشعار</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
+<header class="top"><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" role="img"><defs><linearGradient id="khaytGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b7"/><stop offset=".48" stop-color="#d9a84f"/><stop offset="1" stop-color="#8b5b1c"/></linearGradient></defs><path d="M12 15c0-4 24-4 24 0v18c0 4-24 4-24 0z" fill="#30104b" stroke="url(#khaytGold)" stroke-width="2.2"/><path d="M12 15c0 4 24 4 24 0M12 20c0 4 24 4 24 0M12 25c0 4 24 4 24 0M12 30c0 4 24 4 24 0" fill="none" stroke="url(#khaytGold)" stroke-width="2"/><path d="M24 7v5m-4-5h8M24 33v7m-4 0h8" stroke="url(#khaytGold)" stroke-width="2.3" stroke-linecap="round"/><path d="M35 7l-8 15m8-15 3 1-8 15" stroke="#f4d58b" stroke-width="1.6" stroke-linecap="round"/><circle cx="27" cy="23" r="1.4" fill="#f4d58b"/></svg></div><div class="brand-copy"><strong>خيط <b>3D</b></strong><small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
 <div class="layout"><nav class="nav"><div class="nav-title">مراحل العمل — من البداية إلى الإنتاج</div><button class="step active" data-step="0"><span class="num">1</span> إعداد المشروع والقماش</button><button class="step" data-step="1"><span class="num">2</span> استيراد الصورة وتجهيزها</button><button class="step" data-step="2"><span class="num">3</span> رسم الأشكال والمسارات</button><button class="step" data-step="3"><span class="num">4</span> التعبئة المعقدة والحصير</button><button class="step" data-step="4"><span class="num">5</span> مدخلات A / B / C والساتان</button><button class="step" data-step="5"><span class="num">6</span> الخطوط والزخارف</button><button class="step" data-step="6"><span class="num">7</span> الأبليك ثلاثي المراحل</button><button class="step" data-step="7"><span class="num">8</span> محاكاة الغرز والمراجعة</button><button class="step" data-step="8"><span class="num">9</span> التصدير والإنتاج</button><button class="step" data-step="9"><span class="num">10</span> تخطيط القماش والقص</button></nav>
 <main class="center"><div class="stage-head"><div><h1 id="stageTitle">إعداد المشروع والقماش</h1><p id="stageDesc">حدد مساحة العمل والخامة قبل البدء في رسم التصميم.</p></div><div class="stage-actions"><button class="btn" id="prevStep">السابق</button><button class="btn primary" id="nextStep">التالي ←</button></div></div>
 <div class="workarea"><section class="canvas-card"><div class="canvas-toolbar"><button class="btn tool active" data-tool="select">↖ تحديد</button><button class="btn tool" data-tool="nodes">⌖ تحرير النقاط</button><button class="btn tool" data-tool="fusion">✧ Fusion Fill</button><button class="btn tool" data-tool="complex">▧ تعبئة معقدة</button><button class="btn tool" data-tool="inputA">A مدخلات A</button><button class="btn tool" data-tool="inputB">B مدخلات B</button><button class="btn tool" data-tool="inputC">C مدخلات C</button><button class="btn tool" data-tool="run">〰 تشغيل</button><button class="btn tool" data-tool="triple">≋ درز ثلاثي</button><button class="btn tool" data-tool="motifLine">✿ خط زخرفي</button><button class="btn tool" data-tool="backstitch">⁝ زجزاج رفيع</button><button class="btn tool" data-tool="satinWide">▰ زجزاج عريض</button><button class="btn tool" data-tool="applique">◈ أبليك</button><button class="btn tool" data-tool="circle">○ دائرة</button><button class="btn tool" data-tool="star">☆ نجمة</button><button class="btn tool" data-tool="ring">◎ حلقة</button><button class="btn tool" data-tool="erase">⌫ حذف</button></div><div class="canvas-toolbar" id="viewZoomBar" style="border-top:1px solid var(--line);align-items:center"><strong style="font-size:11px;color:var(--muted);margin-left:6px">تكبير المحاكاة</strong><button class="btn" id="simZoomOut" title="تصغير">−</button><button class="btn" id="simZoomReset">100%</button><button class="btn" id="simZoomIn" title="تكبير">＋</button><button class="btn" id="simZoomFit">ملاءمة الشاشة</button><span class="hint" style="margin:0">عجلة الفأرة للتكبير · Shift + سحب للتحريك</span></div><div class="canvas-toolbar" style="border-top:1px solid var(--line)"><button class="btn" id="undoBtn" title="Ctrl+Z">↶ تراجع</button><button class="btn" id="redoBtn" title="Ctrl+Y">↷ إعادة</button><button class="btn" id="duplicateBtn">نسخ الكائن</button><button class="btn" id="mirrorXBtn">عكس أفقي</button><button class="btn" id="mirrorYBtn">عكس رأسي</button><button class="btn" id="rotateBtn">دوران 15°</button><button class="btn" id="raiseBtn">للأمام ↑</button><button class="btn" id="lowerBtn">للخلف ↓</button><button class="btn danger" id="deleteBtn">حذف المحدد</button></div><div class="canvas-wrap"><canvas id="board" width="900" height="900"></canvas><canvas id="layoutBoard" class="layout-planner-canvas" width="900" height="900" aria-label="مخطط توزيع قطع القماش"></canvas><div id="layoutViewBar" style="display:none;position:absolute;top:18px;left:18px;z-index:2;display:none;gap:6px;align-items:center;background:#ffffffed;padding:7px;border:1px solid var(--line);border-radius:9px"><button class="btn" id="layoutZoomOut" title="تصغير">−</button><strong id="layoutZoomLabel" style="font-size:11px;min-width:42px;text-align:center">100%</strong><button class="btn" id="layoutZoomIn" title="تكبير">＋</button><button class="btn" id="layoutZoomReset">ملاءمة</button><button class="btn primary" id="layoutShowEmbroidery">عرض التطريز الحالي</button></div><div class="canvas-hint" id="layoutCanvasHint" style="display:none">انقر على قطعة لتحديدها، واسحبها لتغيير موضعها. هذه حدود قص وليست غرز تطريز.</div><div id="imageImportEmpty" class="image-import-empty" style="display:none"><div class="image-import-card"><div class="image-import-icon">▧</div><h2>استيراد صورة النقش</h2><p>اختر صورة من جهازك لتظهر هنا كمرجع، ثم سنحوّل تفاصيلها ومساراتها إلى هندسة تطريز.</p><button class="btn primary" id="imageImportMain">＋ اختر صورة النقش</button><small>يدعم PNG و JPG و WEBP — لا يتم استبدال تصميمك الحالي عند رفع الصورة.</small></div></div><div id="imageTraceAction" style="display:none;position:absolute;top:14px;right:14px;left:14px;z-index:8;max-width:560px;margin:auto;padding:12px;background:#fff;border:2px solid #176447;border-radius:12px;box-shadow:0 5px 22px #0002;pointer-events:auto"><button class="btn primary" id="traceImageBtn" style="width:100%;min-height:44px;font-weight:700" disabled>✳ مسح النقش وتتبع مساراته</button><div class="hint" id="traceImageStatus" style="margin-top:7px;text-align:center">ارفع صورة النقش أولاً، ثم اضغط الزر لتحويلها إلى مسارات وكائنات تطريز سوداء.</div><div class="trace-view-controls"><button type="button" class="btn" id="traceCompareBtn">مقارنة شفافة</button><button type="button" class="btn" id="tracePathsOnlyBtn">المسارات فقط</button><button type="button" class="btn" id="traceSourceBtn">إظهار الصورة</button></div><div id="traceViewHelp" class="trace-view-help">قارن الخطوط السوداء فوق الصورة، أو أخفِ الصورة لرؤية المسارات وحدها.</div></div><div class="canvas-hint" id="canvasHint">انقر يساراً لنقطة مستقيمة، ويميناً لنقطة منحنية، ثم Enter لإنهاء الرسم</div></div><div class="canvas-footer"><span>العرض: <b id="fabricSize">300 × 300 مم</b></span><span>الكائنات: <b id="objectCount">0</b></span><span>الغرز المقدرة: <b id="stitchCount">0</b></span><span class="pill" id="viewMode">عرض التصميم</span></div></section>
@@ -932,69 +952,6 @@ function setStep(n){S.step=Math.max(0,Math.min(9,n));document.querySelectorAll('
 function setTool(t){S.tool=t;S.points=[];document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));$('canvasHint').textContent=t==='inputA'?'انقر نقطتين متقابلتين لكل مقطع لتحديد عرض الساتان ثم Enter':t==='inputB'?'ارسم حدوداً مغلقة ثم Enter، وبعدها انقر لتحديد اتجاه الغرز':t==='inputC'?'ارسم الحد الخارجي ثم Enter لإنشاء إطار ساتان':'يسار: نقطة مستقيمة · يمين: نقطة منحنية · Enter: إنهاء';}
 function addObject(pts,tool,closed,curved){if(tool==='inputA'&&pts.length<4){S.points=[];draw();toast('عمود الساتان A يحتاج نقطتين متقابلتين على الأقل في مقطعين؛ أضف 4 نقاط أو أكثر');return}if(pts.length<(closed?3:2)){S.points=[];draw();return}let o={tool,points:pts.map(p=>({...p})),closed,curved,color:S.thread,opts:currentOpts(),stitches:[]};if(tool==='inputA'&&pts.length>=2){o.tool='inputA';o.opts.fill='satin';o.points=pts}if(tool==='inputB'){o.tool='inputB';o.closed=true}if(tool==='inputC'){o.tool='inputC';o.opts.fill='satin'}remember();S.objects.push(o);S.selected=S.objects.length-1;S.points=[];recalc();toast('تم إنشاء الكائن وتحويله إلى غرز')}
 
-function createSamaiLogo(){
- const oldCount=S.objects.length;
- remember();
- // Give the logo a guaranteed visible 300 × 300 mm working area.
- setDimensionInput('fabricW',300);setDimensionInput('fabricH',300);
- $('fabricSize').textContent='300 × 300 مم';
- S.fabric=$('fabricColor').value||'#f4f0e8';
- const opts={...currentOpts(),fill:'tatami',spacing:.42,len:3.2,max:7,angle:18,underlay:true,underlayType:'edge'};
- const burgundy='#9f1838',gold='#c69a3b',rose='#d94b68',pink='#ef91a5',green='#24734b',dark='#6f1830';
- const ellipse=(cx,cy,rx,ry,n=24,rot=0)=>Array.from({length:n},(_,i)=>{const a=2*Math.PI*i/n+rot;return{x:cx+Math.cos(a)*rx,y:cy+Math.sin(a)*ry}});
- const add=(name,points,color,tool='fusion',closed=true,extra={})=>S.objects.push({name,tool,points,closed,curved:closed,color,opts:{...opts,...extra},stitches:[]});
- // Crown and upper ornament
- add('قاعدة التاج', [{x:111,y:82},{x:189,y:82},{x:181,y:94},{x:119,y:94}],gold);
- add('جسم التاج', [{x:116,y:80},{x:106,y:48},{x:129,y:63},{x:149,y:35},{x:171,y:63},{x:194,y:48},{x:184,y:80}],gold);
- add('جوهرة التاج',ellipse(150,67,7,9,16),burgundy);
- // Sewing machine body silhouette
- add('رأس ماكينة التطريز', [{x:105,y:108},{x:105,y:96},{x:119,y:96},{x:119,y:88},{x:177,y:88},{x:188,y:99},{x:188,y:111},{x:177,y:111},{x:177,y:103},{x:132,y:103},{x:132,y:119},{x:117,y:119},{x:117,y:108}],burgundy);
- add('قاعدة الماكينة', [{x:94,y:143},{x:204,y:143},{x:204,y:154},{x:94,y:154}],dark);
- add('عمود الإبرة', [{x:176,y:101},{x:180,y:101},{x:180,y:136},{x:176,y:136}],gold);
- add('منطقة الإبرة', [{x:169,y:136},{x:188,y:136},{x:188,y:141},{x:169,y:141}],gold);
- add('بكرة الخيط',ellipse(119,91,7,12,20),gold);
- add('مركز البكرة',ellipse(119,91,2.5,12,12),burgundy);
- add('عجلة الماكينة',ellipse(111,132,10,10,28),gold);
- add('محور العجلة',ellipse(111,132,3,3,16),burgundy);
- // Flowers on both sides
- const flower=(cx,cy,scale,color,label)=>{
-   for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5;add(label+' بتلة '+(i+1),ellipse(cx+Math.cos(a)*7*scale,cy+Math.sin(a)*7*scale,5.8*scale,9*scale,18,a+Math.PI/2),color)}
-   add(label+' قلب الزهرة',ellipse(cx,cy,3.5*scale,3.5*scale,16),gold);
- };
- flower(77,117,1,rose,'الوردة اليسرى');
- flower(223,117,1,rose,'الوردة اليمنى');
- flower(91,164,.72,pink,'الزهرة السفلية اليسرى');
- flower(209,164,.72,pink,'الزهرة السفلية اليمنى');
- // Leaves and decorative stems
- add('ورقة يسار علوية',ellipse(83,99,5,13,18,.7),green);
- add('ورقة يمين علوية',ellipse(217,99,5,13,18,-.7),green);
- add('ورقة يسار سفلية',ellipse(78,150,5,12,18,-.5),green);
- add('ورقة يمين سفلية',ellipse(222,150,5,12,18,.5),green);
- add('الزخرفة السفلية', [{x:112,y:169},{x:128,y:177},{x:150,y:180},{x:172,y:177},{x:188,y:169}],gold,'satinWide',false,{lineW:1.4,len:2.5});
- add('امتداد زخرفي يسار', [{x:105,y:174},{x:94,y:181},{x:82,y:179}],gold,'satinWide',false,{lineW:1.2,len:2.5});
- add('امتداد زخرفي يمين', [{x:195,y:174},{x:206,y:181},{x:218,y:179}],gold,'satinWide',false,{lineW:1.2,len:2.5});
- S.selected=oldCount;
- S.view='design';
- $('projectName').value='شعار السامعي للتطريز';
- try{
-  recalc();
-  setStep(2);
-  draw();
-  renderObjectList();
-  persistDraft();
-  $('status').textContent='تم إنشاء شعار السامعي — '+(S.objects.length-oldCount)+' عناصر جديدة';
-  $('canvasHint').textContent='تمت إضافة الشعار. اختر أي طبقة لتعديلها.';
-  toast('تم إنشاء الشعار وإظهاره على القماش.');
- }catch(err){
-  console.error('Samai logo creation failed:',err);
-  S.objects.splice(oldCount);
-  S.selected=-1;
-  recalc();
-  $('status').textContent='فشل إنشاء الشعار: '+(err?.message||'خطأ غير معروف');
-  toast('فشل إنشاء الشعار: '+(err?.message||'خطأ غير معروف'));
- }
-}
-$('samaiLogoBtn').onclick=()=>{try{createSamaiLogo()}catch(err){console.error(err);toast('حدث خطأ أثناء إنشاء الشعار: '+(err?.message||err))}};
 function textMaskFor(o){
  const c=document.createElement('canvas');c.width=1400;c.height=420;
  const g=c.getContext('2d',{willReadFrequently:true});g.clearRect(0,0,c.width,c.height);
@@ -1034,79 +991,6 @@ function drawTextGlyph(target,o){
  const p=mmToPx({x:b.x,y:b.y}),q=mmToPx({x:b.x+b.w,y:b.y+b.h});
  target.drawImage(tmp,p.x,p.y,q.x-p.x,q.y-p.y);
 }
-function repairSamaiText(){
- const oldIndex=S.objects.findIndex(o=>/اسم السامعي/.test(o.name||'')||o.text==='السامعي');
- if(oldIndex<0){toast('لم أجد طبقة اسم السامعي في التصميم الحالي؛ لم أغيّر أي عنصر.');return}
- remember();
- const previousTextObject=S.objects[oldIndex];
- S.objects.splice(oldIndex,1);
- const box={x:68,y:190,w:164,h:40};
- const obj={name:'اسم السامعي — حروف مطرزة واضحة',tool:'textFill',points:[{x:box.x,y:box.y},{x:box.x+box.w,y:box.y},{x:box.x+box.w,y:box.y+box.h},{x:box.x,y:box.y+box.h}],closed:true,curved:false,color:'#111111',text:'السامعي',textBox:box,opts:{...currentOpts(),fill:'tatami',spacing:.32,len:2.2,max:4,underlay:false},stitches:[]};
- S.objects.splice(oldIndex,0,obj);S.selected=oldIndex;S.view='design';recalc();setStep(7);draw();persistDraft();
- const count=obj.stitches.length;
- if(count<500){S.objects.splice(oldIndex,1,previousTextObject);S.selected=oldIndex;recalc();setStep(7);toast('لم نستطع توليد حروف عربية كافية في هذا المتصفح؛ أعدنا طبقة الاسم القديمة دون المساس ببقية التصميم.');return}
- toast('أُعيد بناء اسم السامعي كحروف تطريز فعلية — '+count.toLocaleString('ar')+' غرزة تقريبية. راجع وضوحه قبل التصدير.');
-}
-$('repairSamaiTextBtn').onclick=repairSamaiText;
-function repairSamaiShapes(){
- const textObjects=S.objects.filter(o=>o.tool==='textFill'||o.text==='السامعي'||/اسم السامعي/.test(o.name||''));
- if(!textObjects.length){toast('لم أجد طبقة الاسم؛ لم أغيّر التصميم.');return}
- remember();
- const keep=textObjects[0],oldCount=S.objects.length;
- const opt={...currentOpts(),fill:'tatami',spacing:.55,len:2.8,max:5,angle:25,underlay:true,underlayType:'edge'};
- const red='#a51d3b',red2='#c52e4d',gold='#c79a38',dark='#5e2430',green='#28734e',cream='#f4f0e8';
- const ellipse=(cx,cy,rx,ry,n=24,rot=0)=>Array.from({length:n},(_,i)=>{const a=2*Math.PI*i/n+rot;return{x:cx+Math.cos(a)*rx,y:cy+Math.sin(a)*ry}});
- const shape=(name,pts,color,extra={})=>({name,tool:'fusion',points:pts,closed:true,curved:false,color,opts:{...opt,...extra},stitches:[]});
- const line=(name,pts,color,width=1.4)=>({name,tool:'satinWide',points:pts,closed:false,curved:false,color,opts:{...opt,lineW:width,len:2.2,spacing:.45},stitches:[]});
- const parts=[];
- // A clear, filled crown silhouette with a distinct base and jewels.
- parts.push(shape('التاج — جسم ذهبي واضح',[
-  {x:116,y:70},{x:108,y:43},{x:128,y:57},{x:150,y:29},{x:172,y:57},{x:192,y:43},{x:184,y:70}
- ],gold));
- parts.push(shape('قاعدة التاج الذهبية', [{x:112,y:70},{x:188,y:70},{x:183,y:81},{x:117,y:81}],dark));
- [128,150,172].forEach((x,i)=>parts.push(shape('جوهرة التاج '+(i+1),ellipse(x,i===1?48:57,3.4,4.4,16),i===1?red:'#f3d58a')));
- // Machine silhouette: long arm, upright pillar, open throat and broad base.
- parts.push(shape('جسم ماكينة الخياطة — كتلة حمراء',[
-  {x:83,y:153},{x:83,y:143},{x:97,y:139},{x:97,y:105},{x:103,y:91},
-  {x:115,y:84},{x:178,y:84},{x:190,y:91},{x:195,y:104},
-  {x:195,y:145},{x:207,y:145},{x:207,y:160},{x:83,y:160},
-  {x:83,y:153}
- ],red));
- parts.push(shape('ذراع الماكينة العلوي',[
-  {x:101,y:88},{x:177,y:88},{x:187,y:95},{x:187,y:108},{x:101,y:108}
- ],red2));
- // Open throat is intentionally left as fabric; needle and presser foot define the sewing area.
- parts.push(line('مسار فتحة الماكينة', [{x:112,y:111},{x:145,y:111},{x:158,y:118},{x:158,y:140}],dark,1.8));
- parts.push(line('عمود الإبرة', [{x:111,y:104},{x:111,y:136}],gold,1.5));
- parts.push(line('الإبرة', [{x:111,y:132},{x:111,y:147}],dark,1.1));
- parts.push(line('قدم ضاغط القماش', [{x:105,y:148},{x:119,y:148},{x:122,y:151}],gold,2));
- parts.push(shape('قاعدة ماكينة التطريز', [{x:76,y:160},{x:214,y:160},{x:214,y:171},{x:76,y:171}],dark));
- parts.push(shape('سطح القماش', [{x:119,y:151},{x:164,y:151},{x:164,y:157},{x:119,y:157}],gold));
- parts.push(shape('عجلة الماكينة',ellipse(183,126,12,12,28),gold));
- parts.push(shape('مركز العجلة',ellipse(183,126,4,4,18),dark));
- parts.push(shape('بكرة الخيط',ellipse(122,78,5,10,20),gold));
- parts.push(line('خيط البكرة', [{x:122,y:68},{x:122,y:61},{x:137,y:61},{x:137,y:85}],gold,1.2));
- // Five-petal flowers with visible centers, plus leaves.
- const flower=(cx,cy,scale,label)=>{
-  for(let k=0;k<5;k++){const a=-Math.PI/2+k*2*Math.PI/5;parts.push(shape(label+' — بتلة '+(k+1),ellipse(cx+Math.cos(a)*5.5*scale,cy+Math.sin(a)*5.5*scale,4.2*scale,7*scale,20,a+Math.PI/2),red2))}
-  parts.push(shape(label+' — قلب الزهرة',ellipse(cx,cy,3.2*scale,3.2*scale,18),gold));
- };
- flower(70,119,.9,'وردة يسار');flower(230,119,.9,'وردة يمين');
- parts.push(shape('ورقة يسار',ellipse(77,145,4,10,18,-.6),green));
- parts.push(shape('ورقة يمين',ellipse(223,145,4,10,18,.6),green));
- parts.push(line('غصن زخرفي يسار',[{x:77,y:151},{x:87,y:160},{x:98,y:162}],green,1.4));
- parts.push(line('غصن زخرفي يمين',[{x:223,y:151},{x:213,y:160},{x:202,y:162}],green,1.4));
- // Replace only illustration layers; preserve the user's readable Arabic lettering object.
- const textIndex=S.objects.findIndex(o=>o===keep);
- S.objects=S.objects.filter(o=>o===keep);
- S.objects.push(...parts);
- S.objects.push(keep);
- S.selected=S.objects.length-1;
- S.view='design';recalc();setStep(7);persistDraft();
- $('projectName').value='شعار السامعي للتطريز';
- toast('أعدنا رسم الماكينة والتاج والورود بأشكال تطريز ممتلئة وتفاصيل واضحة، وحافظنا على الاسم.');
-}
-$('repairSamaiShapesBtn').onclick=repairSamaiShapes;
 
 
 
