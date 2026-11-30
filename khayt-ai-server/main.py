@@ -1146,6 +1146,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             continue
         hierarchy = hierarchy[0]
         component_object_start = len(objects)
+        component_rejected_start = rejected
 
         def append_contour_fallback() -> int:
             """Preserve a rejected connected detail as a real outline run, never discard it silently."""
@@ -1233,6 +1234,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             if len(objects) == component_object_start:
                 fallback_added = append_contour_fallback()
                 if fallback_added:
+                    rejected = component_rejected_start
                     logger.info("Recovered thin connected component with %s contour fallback path(s)", fallback_added)
                 else:
                     rejected += 1
@@ -1304,6 +1306,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         if len(objects) == component_object_start:
             fallback_added = append_contour_fallback()
             if fallback_added:
+                rejected = component_rejected_start
                 logger.info("Recovered rejected connected component with %s contour fallback path(s)", fallback_added)
             else:
                 rejected += 1
