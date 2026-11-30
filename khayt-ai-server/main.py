@@ -1377,7 +1377,7 @@ async def create_embroidery_image_variant(
     )
     result = await cloudflare_run_multipart(
         "@cf/black-forest-labs/flux-2-klein-4b",
-        {"prompt": generation_prompt, "width": "768", "height": "768", "guidance": "4.5"},
+        {"prompt": generation_prompt, "width": "640", "height": "640", "guidance": "4.5"},
         {"input_image_0": ("khayt-reference.jpg", reference_bytes, "image/jpeg")},
     )
     generated_image = result.get("image")
