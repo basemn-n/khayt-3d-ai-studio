@@ -989,35 +989,7 @@ body{background:radial-gradient(ellipse at 82% -10%,#40205b55,transparent 35%),l
 }
 
 
-/* Focused simulation workspace: centered embroidery canvas with side controls */
-@media(min-width:901px){
- .workarea:has(#simProps:not(.hidden)){height:calc(100% - 78px)!important;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(280px,320px)!important;grid-template-rows:minmax(0,1fr)!important;gap:14px!important;overflow:hidden!important;align-items:stretch!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-card{min-width:0!important;min-height:0!important;height:100%!important;max-height:100%!important;border-radius:16px!important;box-shadow:0 12px 36px #17203312!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-toolbar:not(#viewZoomBar){display:none!important}
- .workarea:has(#simProps:not(.hidden)) #viewZoomBar{min-height:48px!important;max-height:52px!important;display:flex!important;flex-wrap:nowrap!important;justify-content:center!important;gap:9px!important;padding:7px 12px!important;background:#fff!important;border-bottom:1px solid #e7edf5!important;overflow-x:auto!important}
- .workarea:has(#simProps:not(.hidden)) #viewZoomBar .hint{font-size:10px!important;white-space:nowrap!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-wrap{flex:1 1 0!important;min-width:0!important;min-height:0!important;height:auto!important;padding:14px!important;overflow:hidden!important;place-items:center!important;background-color:#e9eef5!important;background-image:linear-gradient(#d8e1ec55 1px,transparent 1px),linear-gradient(90deg,#d8e1ec55 1px,transparent 1px)!important;background-size:24px 24px!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-wrap #board{display:block!important;width:auto!important;height:100%!important;max-width:100%!important;max-height:100%!important;aspect-ratio:1/1!important;object-fit:contain!important;touch-action:none!important;cursor:grab!important;border-radius:10px!important;box-shadow:0 12px 35px #17203324!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-wrap #board:active{cursor:grabbing!important}
- .workarea:has(#simProps:not(.hidden)) .props{height:100%!important;min-height:0!important;max-height:100%!important;overflow-y:auto!important;padding:14px!important;border-radius:14px!important;box-shadow:0 5px 20px #1720330b!important}
- .workarea:has(#simProps:not(.hidden)) .props>h3{display:block!important;position:sticky!important;top:-14px!important;z-index:2;background:#fff!important;padding:4px 0 10px!important}
- .workarea:has(#simProps:not(.hidden)) #simProps{display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:10px!important;padding:0!important;margin:0!important;border:0!important}
- .workarea:has(#simProps:not(.hidden)) #simProps>.group-title{margin:0!important}
- .workarea:has(#simProps:not(.hidden)) #simProps .field{margin:0!important}
- .workarea:has(#simProps:not(.hidden)) #simProps .hint{margin:0!important}
- .workarea:has(#simProps:not(.hidden)) #simProps>.two{gap:7px!important}
- .workarea:has(#simProps:not(.hidden)) #simProps>.btn{width:100%!important}
-}
-@media(max-width:900px){
- .workarea:has(#simProps:not(.hidden)){display:flex!important;flex-direction:column!important;height:auto!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-toolbar:not(#viewZoomBar){display:none!important}
- .workarea:has(#simProps:not(.hidden)) #viewZoomBar{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-card{min-height:70vh!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-wrap{min-height:56vh!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-wrap #board{width:min(100%,78vh)!important;height:auto!important;max-width:100%!important;max-height:100%!important}
- .workarea:has(#simProps:not(.hidden)) .props{max-height:none!important}
-}
-
+/* Simulation stage uses the same standard canvas + right properties layout as every other stage. */
 </style></head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" role="img"><defs><linearGradient id="khaytGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b7"/><stop offset=".48" stop-color="#d9a84f"/><stop offset="1" stop-color="#8b5b1c"/></linearGradient></defs><path d="M12 15c0-4 24-4 24 0v18c0 4-24 4-24 0z" fill="#30104b" stroke="url(#khaytGold)" stroke-width="2.2"/><path d="M12 15c0 4 24 4 24 0M12 20c0 4 24 4 24 0M12 25c0 4 24 4 24 0M12 30c0 4 24 4 24 0" fill="none" stroke="url(#khaytGold)" stroke-width="2"/><path d="M24 7v5m-4-5h8M24 33v7m-4 0h8" stroke="url(#khaytGold)" stroke-width="2.3" stroke-linecap="round"/><path d="M35 7l-8 15m8-15 3 1-8 15" stroke="#f4d58b" stroke-width="1.6" stroke-linecap="round"/><circle cx="27" cy="23" r="1.4" fill="#f4d58b"/></svg></div><div class="brand-copy"><strong>خيط <b>3D</b></strong><small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
