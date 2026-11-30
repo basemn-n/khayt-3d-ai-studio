@@ -1296,7 +1296,7 @@ async function generateTenAIVariants(){
     completed++;aiVariants=generated.filter(Boolean);if(aiSelectedVariant<0&&generated[i]){aiSelectedVariant=i;aiSelectedGeneratedDataUrl=generated[i].imageDataUrl;$('aiConvertVariant').disabled=false}$('aiVariantsStatus').textContent='تم إنشاء '+completed+' من 10 صور؛ الصور الجاهزة '+aiVariants.length+'.';renderAIVariants();
    }
   }
-  await Promise.all(Array.from({length:3},()=>worker()));
+  await Promise.all(Array.from({length:5},()=>worker()));
   aiVariants=generated.filter(Boolean);renderAIVariants();
   if(aiVariants.length){
    const firstReady=generated.find(v=>v);aiSelectedVariant=firstReady.index;aiSelectedGeneratedDataUrl=firstReady.imageDataUrl;$('aiConvertVariant').disabled=false;renderAIVariants();
