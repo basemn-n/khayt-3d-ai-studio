@@ -1279,6 +1279,7 @@ async def create_design(
     fabric: str = Form(default="قماش تطريز"),
     image: UploadFile | None = File(default=None),
     diagnostic_only: bool = Form(default=False),
+    creative_mode: str = Form(default="trace"),
 ) -> dict[str, Any]:
     prompt = prompt.strip()
     if not prompt and image is None:
@@ -1340,9 +1341,11 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
         raw_image = await image.read()
         if not raw_image or len(raw_image) > MAX_IMAGE_BYTES:
             raise HTTPException(status_code=413, detail="حجم الصورة فارغ أو يتجاوز 12 ميجابايت.")
-        # Uploaded artwork is always the source of truth. Do not ask a vision model to redraw it
-        # and never replace it with a stock flower/template when analysis fails.
-        return trace_line_art_image(raw_image, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
+        # Default image handling remains exact line-art tracing. Creative embellishment is
+        # an explicit, separate mode so the trace button can never accidentally redesign artwork.
+        if creative_mode != "embellish":
+            return trace_line_art_image(raw_image, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
+        image_data_url = f"data:{content_type};base64,{base64.b64encode(raw_image).decode('ascii')}"
 
     geometry_schema = {
         "type": "object",
@@ -1397,9 +1400,9 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
                 try:
                     vision_result = await cloudflare_run(CF_VISION_MODEL, {
                     "messages": [
-                        {"role": "system", "content": "أنت محلل صور تطريز. صف العناصر المرئية والألوان والأجزاء والعلاقات المكانية والحدود بوضوح. لا تخترع عناصر غير موجودة ولا تُخرج إحداثيات."},
+                        {"role": "system", "content": "أنت مصمم فني محترف للتطريز. حلّل الصورة لفهم موضوعها والعنصر الرئيسي وألوانها وطابعها فقط. لا تطلب نسخها ولا تتبع حدودها حرفياً. اقترح فرصاً إبداعية لإضافة زخارف جديدة وتكوين أكثر ثراءً وتوازناً، مع الحفاظ على هوية الموضوع الأصلي. صف ما يمكن إضافته حوله أو داخله."},
                         {"role": "user", "content": [
-                            {"type": "text", "text": generation_prompt + "\\nحلل الصورة المرجعية المرفقة لاستخدامها في بناء مخطط تطريز."},
+                            {"type": "text", "text": generation_prompt + "\\nالصورة مرجع إلهام فقط وليست قالباً للنسخ. حدّد الموضوع الرئيسي ثم اقترح إضافات زخرفية جديدة وتكويناً مختلفاً."},
                             {"type": "image_url", "image_url": {"url": image_data_url}},
                         ]},
                     ],
