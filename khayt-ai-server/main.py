@@ -1362,15 +1362,18 @@ async def create_embroidery_image_variant(
     style_text = (style or "").strip()[:500]
     user_text = (prompt or "").strip()[:700]
     generation_prompt = (
-        "Create one original, beautiful, production-inspired embroidery pattern artwork based on the attached reference image. "
-        "IMPORTANT: preserve the same subject category, motif family, ornamental vocabulary, cultural/artistic character, and level of intricacy as the reference. "
-        "Invent a genuinely new pattern composition with different arrangement and details, not random polygons, not abstract geometry, and not a copy. "
-        "It must look like a real machine-embroidery design made with visible stitched thread: satin stitch columns, tatami fill regions, fine running-stitch details, clean thread edges, tasteful realistic thread sheen. "
-        "Show the complete design centered, front-facing, isolated on a plain light ivory fabric background, evenly lit, with generous empty margin. "
-        "No garment, no hoop, no hands, no machine, no mockup, no text, no letters, no watermark, no extra objects outside the embroidery. "
+        "Create one original, elegant, genuinely wearable MACHINE-EMBROIDERY motif for women's abayas and women's coats, guided by the attached reference image. "
+        "The intended products are refined women's outerwear: abayas, formal coats, bisht-style women's coats, and modest occasion garments. "
+        "IMPORTANT: preserve the reference's motif family, ornamental vocabulary, cultural character and visual richness, while adapting its scale and layout to women's garment decoration. "
+        "Design it for practical garment placements such as sleeve cuffs, sleeve ends, shoulder accents, upper chest, collar/lapel edges, front opening/placket borders, pocket edges, or lower hem borders. "
+        "Prefer graceful elongated borders, balanced paired motifs, corner ornaments, vertical front-opening panels, and compact sleeve/cuff motifs; make the composition elegant, feminine, refined and coordinated rather than oversized or cartoonish. "
+        "Keep stitch areas manufacturable: avoid hair-thin details, tiny isolated specks, huge dense solid blocks, fragile narrow bridges, and excessive micro-detail. Use clear satin columns, sensible tatami fills and fine running-stitch accents with realistic thread texture. "
+        "Create a new coordinated arrangement, not a literal copy, not random polygons, not abstract geometry, and not a generic logo or a central medallion unless the reference itself is a medallion. "
+        "Show only the complete embroidery artwork, isolated flat and front-facing on a plain light ivory fabric background, with generous margin and no garment mockup, so it can be cleanly converted into stitch paths. "
+        "No model, mannequin, body, garment photo, hoop, hands, machine, text, letters, watermark, decorative props, or extra objects outside the embroidery. "
         f"Reference analysis: {image_description}. "
         f"Variation direction: {style_text}. "
-        f"User direction: {user_text or 'Create a close stylistic alternative while keeping the same kind of embroidery motif.'}."
+        f"User direction: {user_text or 'Create an elegant coordinated abaya-and-coat embroidery motif suitable for cuffs, sleeves, collar, front opening or hem while preserving the reference style.'}."
     )
     result = await cloudflare_run_multipart(
         "@cf/black-forest-labs/flux-2-klein-4b",
