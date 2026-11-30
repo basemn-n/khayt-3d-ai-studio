@@ -988,40 +988,65 @@ body{background:radial-gradient(ellipse at 82% -10%,#40205b55,transparent 35%),l
  .props{height:auto!important;min-height:0!important;max-height:none!important}
 }
 
-/* Simulation workspace: prioritize the stitch preview over the settings rail */
-@media (min-width:901px){
+
+/* Professional focused simulation view */
+@media(min-width:901px){
  .workarea:has(#simProps:not(.hidden)){
-  grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) auto!important;
-  align-items:stretch!important;row-gap:9px!important;
+  height:calc(100% - 78px)!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr) auto!important;
+  gap:10px!important;overflow:hidden!important;
  }
- .workarea:has(#simProps:not(.hidden)) .canvas-card{min-height:0!important;height:100%!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-wrap{min-height:0!important;min-width:0!important;padding:8px!important}
+ .workarea:has(#simProps:not(.hidden)) .canvas-card{
+  min-height:0!important;height:100%!important;max-height:100%!important;
+  border-radius:16px!important;box-shadow:0 12px 36px #17203312!important;
+ }
+ .workarea:has(#simProps:not(.hidden)) .canvas-toolbar:not(#viewZoomBar){display:none!important}
+ .workarea:has(#simProps:not(.hidden)) #viewZoomBar{
+  min-height:48px!important;max-height:52px!important;display:flex!important;
+  flex-wrap:nowrap!important;justify-content:center!important;gap:9px!important;
+  padding:7px 14px!important;background:#fff!important;border-bottom:1px solid #e7edf5!important;
+ }
+ .workarea:has(#simProps:not(.hidden)) #viewZoomBar .hint{font-size:10px!important}
+ .workarea:has(#simProps:not(.hidden)) .canvas-wrap{
+  flex:1 1 0!important;min-height:0!important;height:auto!important;
+  padding:14px!important;overflow:hidden!important;place-items:center!important;
+  background-color:#e9eef5!important;
+  background-image:linear-gradient(#d8e1ec55 1px,transparent 1px),linear-gradient(90deg,#d8e1ec55 1px,transparent 1px)!important;
+  background-size:24px 24px!important;
+ }
  .workarea:has(#simProps:not(.hidden)) .canvas-wrap #board{
-  display:block!important;width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;
-  aspect-ratio:1/1!important;object-fit:contain!important
+  display:block!important;width:auto!important;height:100%!important;
+  max-width:100%!important;max-height:100%!important;aspect-ratio:1/1!important;
+  object-fit:contain!important;touch-action:none!important;cursor:grab!important;
+  border-radius:10px!important;box-shadow:0 12px 35px #17203324!important;
  }
+ .workarea:has(#simProps:not(.hidden)) .canvas-wrap #board:active{cursor:grabbing!important}
  .workarea:has(#simProps:not(.hidden)) .props{
-  height:auto!important;min-height:0!important;max-height:clamp(128px,20vh,190px)!important;
-  overflow:auto!important;padding:10px 14px!important;display:block!important
+  height:auto!important;min-height:0!important;max-height:clamp(118px,18vh,170px)!important;
+  overflow:auto!important;padding:10px 14px!important;border-radius:14px!important;
+  box-shadow:0 5px 20px #1720330b!important;
  }
  .workarea:has(#simProps:not(.hidden)) .props>h3{display:none!important}
  .workarea:has(#simProps:not(.hidden)) #simProps{
-  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  gap:7px 12px!important;align-items:center!important;padding:0!important;margin:0!important;border:0!important
+  display:grid!important;grid-template-columns:1.2fr repeat(4,minmax(120px,1fr))!important;
+  gap:8px 14px!important;align-items:center!important;padding:0!important;margin:0!important;border:0!important;
  }
- .workarea:has(#simProps:not(.hidden)) #simProps>.group-title,
- .workarea:has(#simProps:not(.hidden)) #simProps>#qaReport{grid-column:1/-1!important}
+ .workarea:has(#simProps:not(.hidden)) #simProps>.group-title{grid-column:1/-1!important;margin:0!important}
  .workarea:has(#simProps:not(.hidden)) #simProps .field{margin:0!important}
  .workarea:has(#simProps:not(.hidden)) #simProps .hint{margin:0!important}
- .workarea:has(#simProps:not(.hidden)) #simProps .two{gap:6px!important}
+ .workarea:has(#simProps:not(.hidden)) #simProps>.two{gap:6px!important}
  .workarea:has(#simProps:not(.hidden)) #simProps>.btn{min-width:0!important}
 }
 @media(max-width:900px){
- .workarea:has(#simProps:not(.hidden)){display:flex!important;flex-direction:column!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-card{min-height:68vh!important}
- .workarea:has(#simProps:not(.hidden)) .canvas-wrap{min-height:52vh!important}
+ .workarea:has(#simProps:not(.hidden)){display:flex!important;flex-direction:column!important;height:auto!important}
+ .workarea:has(#simProps:not(.hidden)) .canvas-toolbar:not(#viewZoomBar){display:none!important}
+ .workarea:has(#simProps:not(.hidden)) #viewZoomBar{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important}
+ .workarea:has(#simProps:not(.hidden)) .canvas-card{min-height:70vh!important}
+ .workarea:has(#simProps:not(.hidden)) .canvas-wrap{min-height:56vh!important}
  .workarea:has(#simProps:not(.hidden)) .canvas-wrap #board{
-  width:min(100%,82vw)!important;height:auto!important;max-width:100%!important;max-height:100%!important
+  width:min(100%,78vh)!important;height:auto!important;max-width:100%!important;max-height:100%!important;
  }
  .workarea:has(#simProps:not(.hidden)) .props{max-height:none!important}
 }
@@ -1515,13 +1540,13 @@ if(needle){
 }ctx.restore();$('simZoomReset').textContent=Math.round(simViewZoom*100)+'%';
 const pct=simSequence.length?Math.round(simCursor/simSequence.length*100):0;const active=simSequence[Math.max(0,simCursor-1)];$('status').textContent=`المسارات: ${S.objects.length} · تسلسل الغرز: ${simSequence.length.toLocaleString('ar')} · مرسوم: ${stitchDrawCount.toLocaleString('ar')} · `+(simCursor>=simSequence.length?'اكتملت محاكاة التطريز':`الإبرة: ${pct}% · غرزة ${simCursor.toLocaleString('ar')} من ${simSequence.length.toLocaleString('ar')}`);const info=$('simLiveInfo');if(info){info.textContent=active?`الخيط الحالي: ${active.color} · العنصر: ${S.objects[active.objectIndex]?.name||'عنصر '+(active.objectIndex+1)} · ${simCursor.toLocaleString('ar')} / ${simSequence.length.toLocaleString('ar')} غرزة`:'جاهز لبدء التطريز';info.style.borderRightColor=active?.color||'#176447'}syncSimulationControls()}
 function paintCurrentView(){if(S.step===7)drawSimulation();else draw()}
-function changeSimZoom(factor,anchorX=canvas.width/2,anchorY=canvas.height/2){const old=simViewZoom,next=Math.max(.5,Math.min(4,old*factor));if(next===old)return;const cx=canvas.width/2,cy=canvas.height/2;simViewX=anchorX-cx-(anchorX-cx-simViewX)*(next/old);simViewY=anchorY-cy-(anchorY-cy-simViewY)*(next/old);simViewZoom=next;drawSimulation()}
-$('simZoomIn').onclick=()=>changeSimZoom(1.25);
-$('simZoomOut').onclick=()=>changeSimZoom(1/1.25);
+function changeSimZoom(factor,anchorX=canvas.width/2,anchorY=canvas.height/2){const old=simViewZoom,next=Math.max(.2,Math.min(8,old*factor));if(next===old)return;const cx=canvas.width/2,cy=canvas.height/2;simViewX=anchorX-cx-(anchorX-cx-simViewX)*(next/old);simViewY=anchorY-cy-(anchorY-cy-simViewY)*(next/old);simViewZoom=next;drawSimulation()}
+$('simZoomIn').onclick=()=>changeSimZoom(1.15);
+$('simZoomOut').onclick=()=>changeSimZoom(1/1.15);
 $('simZoomFit').onclick=()=>{simViewZoom=1;simViewX=0;simViewY=0;drawSimulation()};
 $('simZoomReset').onclick=()=>{simViewZoom=1;simViewX=0;simViewY=0;drawSimulation()};
-canvas.addEventListener('wheel',e=>{if(S.step!==7)return;e.preventDefault();const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;changeSimZoom(e.deltaY<0?1.12:1/1.12,x,y)},{passive:false});
-canvas.addEventListener('pointerdown',e=>{if(S.step!==7||!(e.button===1||(e.button===0&&e.shiftKey)))return;e.preventDefault();e.stopImmediatePropagation();const r=canvas.getBoundingClientRect();simPan={id:e.pointerId,x:e.clientX,y:e.clientY,viewX:simViewX,viewY:simViewY,ratioX:canvas.width/r.width,ratioY:canvas.height/r.height};canvas.setPointerCapture?.(e.pointerId)},{capture:true});
+canvas.addEventListener('wheel',e=>{if(S.step!==7)return;e.preventDefault();const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*canvas.width/r.width,y=(e.clientY-r.top)*canvas.height/r.height;changeSimZoom(e.deltaY<0?1.08:1/1.08,x,y)},{passive:false});
+canvas.addEventListener('pointerdown',e=>{if(S.step!==7||!(e.button===0||e.button===1))return;e.preventDefault();e.stopImmediatePropagation();const r=canvas.getBoundingClientRect();simPan={id:e.pointerId,x:e.clientX,y:e.clientY,viewX:simViewX,viewY:simViewY,ratioX:canvas.width/r.width,ratioY:canvas.height/r.height};canvas.setPointerCapture?.(e.pointerId)},{capture:true});
 canvas.addEventListener('pointermove',e=>{if(!simPan||simPan.id!==e.pointerId)return;e.preventDefault();e.stopImmediatePropagation();simViewX=simPan.viewX+(e.clientX-simPan.x)*simPan.ratioX;simViewY=simPan.viewY+(e.clientY-simPan.y)*simPan.ratioY;drawSimulation()},{capture:true});
 canvas.addEventListener('pointerup',e=>{if(simPan?.id===e.pointerId){simPan=null;e.stopImmediatePropagation()}},{capture:true});
 canvas.addEventListener('pointercancel',()=>{simPan=null},{capture:true});
