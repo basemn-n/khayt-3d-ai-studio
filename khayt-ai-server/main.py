@@ -4,6 +4,7 @@ import base64
 import asyncio
 from contextlib import asynccontextmanager
 import io
+import hashlib
 import json
 import logging
 import math
@@ -37,6 +38,8 @@ CF_VISION_MODEL = os.getenv("CLOUDFLARE_VISION_MODEL", "@cf/meta/llama-3.2-11b-v
 CF_AUDIO_MODEL = os.getenv("CLOUDFLARE_AUDIO_MODEL", "@cf/openai/whisper")
 MAX_IMAGE_BYTES = 12 * 1024 * 1024
 MAX_AUDIO_BYTES = 25 * 1024 * 1024
+_IMAGE_DESCRIPTION_CACHE: dict[str, tuple[float, str]] = {}
+_IMAGE_DESCRIPTION_LOCK = asyncio.Lock()
 ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp"}
 ALLOWED_AUDIO_TYPES = {
     "audio/webm", "audio/ogg", "audio/wav", "audio/mpeg",
@@ -1334,6 +1337,7 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
         "text": prompt or "حلّل الصورة المرجعية وأنشئ منها تصميماً مناسباً للتطريز.",
     }]
     image_data_url: str | None = None
+    image_cache_key: str | None = None
     if image is not None:
         content_type = (image.content_type or "").lower()
         if content_type not in ALLOWED_IMAGE_TYPES:
@@ -1346,6 +1350,7 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
         if creative_mode != "embellish":
             return trace_line_art_image(raw_image, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
         image_data_url = f"data:{content_type};base64,{base64.b64encode(raw_image).decode('ascii')}"
+        image_cache_key = hashlib.sha256(raw_image).hexdigest()
 
     geometry_schema = {
         "type": "object",
@@ -1398,33 +1403,37 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
             generation_prompt = prompt or "أنشئ تصميماً زخرفياً مناسباً للتطريز."
             if image_data_url:
                 try:
-                    vision_result = await cloudflare_run(CF_VISION_MODEL, {
-                    "messages": [
-                        {"role": "system", "content": "أنت مصمم فني محترف للتطريز. حلّل الصورة لفهم موضوعها والعنصر الرئيسي وألوانها وطابعها فقط. لا تطلب نسخها ولا تتبع حدودها حرفياً. اقترح فرصاً إبداعية لإضافة زخارف جديدة وتكوين أكثر ثراءً وتوازناً، مع الحفاظ على هوية الموضوع الأصلي. صف ما يمكن إضافته حوله أو داخله."},
-                        {"role": "user", "content": [
-                            {"type": "text", "text": generation_prompt + "\\nالصورة مرجع إلهام فقط وليست قالباً للنسخ. حدّد الموضوع الرئيسي ثم اقترح إضافات زخرفية جديدة وتكويناً مختلفاً."},
-                            {"type": "image_url", "image_url": {"url": image_data_url}},
-                        ]},
-                    ],
-                    "max_tokens": 1200,
-                    "temperature": 0.1,
-                    })
+                    # Analyze an identical reference image only once per running worker.
+                    # Keep this description style-neutral so all ten variants can reuse it.
+                    async with _IMAGE_DESCRIPTION_LOCK:
+                        cached = _IMAGE_DESCRIPTION_CACHE.get(image_cache_key or "")
+                        if cached and cached[0] > time.monotonic():
+                            image_description = cached[1]
+                        else:
+                            vision_result = await cloudflare_run(CF_VISION_MODEL, {
+                                "messages": [
+                                    {"role": "system", "content": "أنت محلل صور متخصص في فن التطريز. صف موضوع الصورة والعنصر الرئيسي وتفاصيله وألوانه وتوزيعه وعناصره الثانوية بدقة. اذكر فرصاً مناسبة لإضافة زخارف حوله أو داخله، لكن لا تنسخ الصورة ولا تكتب إحداثيات أو JSON."},
+                                    {"role": "user", "content": [
+                                        {"type": "text", "text": "حلّل هذه الصورة كمرجع إلهام للتطريز. صف ما يظهر فيها وصفاً واضحاً ومحايداً يصلح لتطوير عدة تشكيلات فنية مختلفة."},
+                                        {"type": "image_url", "image_url": {"url": image_data_url}},
+                                    ]},
+                                ],
+                                "max_tokens": 700,
+                                "temperature": 0.1,
+                            })
+                            image_description = extract_model_text(vision_result)
+                            if not image_description:
+                                raise HTTPException(status_code=502, detail="لم يرجع محلل الصورة وصفاً صالحاً.")
+                            _IMAGE_DESCRIPTION_CACHE[image_cache_key or ""] = (time.monotonic() + 1800, image_description)
+                            if len(_IMAGE_DESCRIPTION_CACHE) > 32:
+                                expired = [key for key, value in _IMAGE_DESCRIPTION_CACHE.items() if value[0] <= time.monotonic()]
+                                for key in expired:
+                                    _IMAGE_DESCRIPTION_CACHE.pop(key, None)
+                                while len(_IMAGE_DESCRIPTION_CACHE) > 32:
+                                    _IMAGE_DESCRIPTION_CACHE.pop(next(iter(_IMAGE_DESCRIPTION_CACHE)))
                 except HTTPException as exc:
-                    logger.warning("Cloudflare image analysis failed (%s); using local reference-inspired geometry.", exc.status_code)
-                    normalized = normalize_design(reference_flower_geometry(), width_mm, height_mm)
-                    normalized["model"] = "Khayt deterministic reference-flower geometry"
-                    normalized["provider"] = "Khayt built-in geometry"
-                    normalized["generation_mode"] = "image_reference_fallback"
-                    normalized["summary"] += " تعذر تحليل الصورة عبر خدمة الرؤية؛ عُرض بديل هندسي محلي للمراجعة."
-                    return normalized
-                image_description = extract_model_text(vision_result)
-                if not image_description:
-                    normalized = normalize_design(reference_flower_geometry(), width_mm, height_mm)
-                    normalized["model"] = "Khayt deterministic reference-flower geometry"
-                    normalized["provider"] = "Khayt built-in geometry"
-                    normalized["generation_mode"] = "image_reference_fallback"
-                    normalized["summary"] += " تعذر تحليل الصورة آلياً؛ هذا بديل هندسي محلي مستوحى من وصف النقش."
-                    return normalized
+                    logger.warning("Cloudflare image analysis failed (%s); refusing generic image fallback.", exc.status_code)
+                    raise HTTPException(status_code=502, detail="تعذر تحليل الصورة المرجعية. لم يتم استبدالها بتصميم عام؛ حاول مرة أخرى.") from exc
                 generation_prompt += "\\nوصف الصورة المرجعية بعد تحليلها: " + image_description
 
             try:
@@ -1434,8 +1443,8 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
                         {"role": "user", "content": generation_prompt},
                     ],
                     "response_format": {"type": "json_schema", "json_schema": geometry_schema},
-                    "max_tokens": 6000,
-                    "temperature": 0.15,
+                    "max_tokens": 4500 if creative_mode == "embellish" else 6000,
+                    "temperature": 0.38 if creative_mode == "embellish" else 0.15,
                 })
             except HTTPException as provider_error:
                 if provider_error.status_code == 429 and image is None:
@@ -1499,6 +1508,9 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
             def contains_objects(value: dict[str, Any] | None) -> bool:
                 if geometry_problem(value) is not None:
                     return False
+                # Creative image mode supports any subject; do not force flower anatomy.
+                if creative_mode == "embellish":
+                    return True
                 if not re.search(r"(توليب|وردة|زهرة|tulip|rose|flower)", prompt, re.IGNORECASE):
                     return True
                 objects = value.get("objects", []) if isinstance(value, dict) else []
