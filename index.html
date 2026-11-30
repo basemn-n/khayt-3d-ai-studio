@@ -1020,7 +1020,7 @@ body{background:radial-gradient(ellipse at 82% -10%,#40205b55,transparent 35%),l
 <div class="ai-file" id="aiFileInfo">لم يتم إرفاق صورة بعد.</div>
 <div class="ai-variant-tools" style="margin-top:12px;padding:12px;border:1px solid #dbe4ef;border-radius:12px;background:#f8fafc">
  <b>استوديو اقتراحات النقش</b>
- <div class="ai-small" style="margin:5px 0 9px">ارفع صورة، وسيُنشئ المساعد عشر معالجات مختلفة لها، مع الحفاظ على فكرتها الأساسية.</div>
+ <div class="ai-small" style="margin:5px 0 9px">ارفع صورة نقش، وسيقترح المساعد 10 نقشات مناسبة للعبايات والبوالط النسائية: للأكمام والياقات والفتحة الأمامية والصدر والحواشي، مع الحفاظ على طابع النقشة الأصلية.</div>
  <label for="aiExtraTouches"><b>لمسات إضافية تريدها</b></label>
  <textarea id="aiExtraTouches" class="ai-prompt" rows="2" placeholder="مثال: أضف أوراقاً صغيرة، إطاراً زخرفياً، حواف ساتان، وتفاصيل ناعمة حول المركز..."></textarea>
  <button class="btn primary" id="aiGenerateVariants" type="button" style="width:100%;margin-top:8px">✦ اقترح 10 تشكيلات من الصورة</button>
@@ -1241,16 +1241,16 @@ function aiTargetDimensions(prompt,W,H){const text=String(prompt||'');const wm=t
 function normalizeAIObjects(data,prompt=''){let W=readNum('fabricW',300),H=readNum('fabricH',300),target=aiTargetDimensions(prompt,W,H),x0=(W-target.width)/2,y0=(H-target.height)/2;const toolMap={tatami:'fusion',satin:'inputC',run:'run',triple:'triple',backstitch:'backstitch'};return data.objects.map((v,i)=>{if(!Object.prototype.hasOwnProperty.call(toolMap,v.type))throw new Error('نوع غرزة غير مدعوم في الكائن '+(i+1)+': '+(v.type||'غير محدد'));let tool=toolMap[v.type],closed=!!v.closed;if((v.type==='tatami')!==closed)throw new Error('نوع الغرزة '+v.type+' لا يتوافق مع شكل الكائن '+(i+1));let pts=(v.points||[]).map(p=>({x:x0+Number(p.x)*target.width,y:y0+Number(p.y)*target.height,curve:!!p.curve}));if(pts.length<(closed?9:4))throw new Error('الكائن '+(i+1)+' لا يحتوي على نقاط كافية');const holes=(v.holes||[]).map(ring=>ring.map(p=>({x:x0+Number(p.x)*target.width,y:y0+Number(p.y)*target.height,curve:!!p.curve})));return {name:v.name||('كائن AI '+(i+1)),tool,points:pts,closed,curved:closed||pts.some(p=>p.curve),color:v.color||'#176447',opts:{...aiOpts(v),holes},stitches:[],aiGenerated:true}})}
 
 const AI_VARIANT_STYLES=[
- {name:'كلاسيكي فاخر',prompt:'نسخة كلاسيكية فاخرة، حافظ على الرمز الرئيسي، أضف إطاراً متوازناً وتفاصيل ساتان دقيقة.'},
- {name:'زخارف نباتية',prompt:'نسخة نباتية، أضف أوراقاً وأغصاناً ملتفة وزهوراً صغيرة حول العنصر الرئيسي.'},
- {name:'هندسي متناظر',prompt:'نسخة هندسية متناظرة، أضف وحدات هندسية متوازنة وتكرارات زخرفية حول المركز.'},
- {name:'إطار ملكي',prompt:'نسخة بإطار ملكي أنيق، حواف مزدوجة وزخارف دقيقة في الزوايا دون ازدحام.'},
- {name:'ناعم وبسيط',prompt:'نسخة بسيطة وراقية، قلل التفاصيل الثانوية واترك مساحات تنفس مع لمسات دقيقة.'},
- {name:'بارز ثلاثي الأبعاد',prompt:'نسخة ذات إحساس بارز، استخدم مناطق ساتان عريضة وتعبئة مناسبة وتدرجاً في أحجام العناصر.'},
- {name:'شرقي تراثي',prompt:'نسخة بزخارف شرقية تراثية، وحدات أرابيسك متناظرة ونقاط وزخارف محيطية.'},
- {name:'ورود محيطة',prompt:'نسخة تحيط بالعنصر الرئيسي بورود صغيرة وأوراق متناسقة دون حجب الأصل.'},
- {name:'حدود دانتيل',prompt:'نسخة بحدود مستوحاة من الدانتيل، حواف مخرمة وتكرارات خفيفة قابلة للتطريز.'},
- {name:'تكوين عصري',prompt:'نسخة عصرية جريئة، توازن بين خطوط الحركة والمساحات الممتلئة ولمسات زخرفية حديثة.'}
+ {name:'حاشية أمامية راقية',prompt:'حوّل الفكرة إلى شريط تطريز طولي أنيق لحافة فتحة العباية أو مقدمة المعطف النسائي، بتكرار متوازن وحواف ساتان واضحة.'},
+ {name:'أساور وأطراف أكمام',prompt:'صمّم وحدة تطريز مناسبة لأسورة الكم ونهاية الأكمام، بعرض عملي وتفاصيل واضحة لا تتكدس عند الثني.'},
+ {name:'زخرفة الكتف والصدر',prompt:'ابتكر زخرفة ناعمة للكتف وأعلى الصدر، متوازنة وغير مبالغ في حجمها وتناسب الملابس النسائية المحتشمة.'},
+ {name:'ياقة ورفرف المعطف',prompt:'رتّب الزخرفة لتتبع حافة الياقة أو رفرف المعطف النسائي بانحناء نظيف ومتناسق.'},
+ {name:'حاشية أسفل العباية',prompt:'أنشئ شريطاً زخرفياً أفقياً أنيقاً لحافة أسفل العباية أو المعطف، بتكرار قابل للتمديد على طول الحاشية.'},
+ {name:'زخرفة جانبية طولية',prompt:'ابتكر شريطاً طولياً رشيقاً للجانب أو بجوار فتحة العباية، يحافظ على انسيابية القماش ولا يبدو ثقيلاً.'},
+ {name:'زوج زخارف متناظرة',prompt:'أنشئ وحدتين متقابلتين متناظرتين تصلحان للصدر أو جانبي فتحة المعطف، بحجم متوسط وتوازن واضح.'},
+ {name:'ورود ناعمة للأكمام',prompt:'استخدم الزخارف النباتية والورود من المرجع في وحدة صغيرة راقية للأكمام أو أطرافها، دون ازدحام.'},
+ {name:'دانتيل فاخر للحواف',prompt:'ابتكر حافة دانتيل تطريزية راقية لحواف الأكمام أو الياقة أو أسفل العباية، مع فراغات واضحة قابلة للتنفيذ.'},
+ {name:'طقم متناسق للعباية',prompt:'صمّم تكويناً زخرفياً متناسقاً يمكن تقسيمه إلى وحدات للكم والياقة والحافة الأمامية، مع الحفاظ على خفة وأناقة العباية.'}
 ];
 function drawAIVariantCanvas(canvas,objects){const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=14,paths=objects.map(o=>({o,pts:pathFor(o)})).filter(x=>x.pts?.length);c.clearRect(0,0,w,h);c.fillStyle='#f7f5ee';c.fillRect(0,0,w,h);if(!paths.length)return;const all=paths.flatMap(x=>x.pts),minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x)),minY=Math.min(...all.map(p=>p.y)),maxY=Math.max(...all.map(p=>p.y)),sc=Math.min((w-pad*2)/Math.max(1,maxX-minX),(h-pad*2)/Math.max(1,maxY-minY)),ox=(w-(maxX-minX)*sc)/2-minX*sc,oy=(h-(maxY-minY)*sc)/2-minY*sc;c.save();c.beginPath();c.rect(2,2,w-4,h-4);c.clip();paths.forEach(({o,pts})=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(ox+p.x*sc,oy+p.y*sc):c.moveTo(ox+p.x*sc,oy+p.y*sc));if(o.closed)c.closePath();if(o.closed){c.globalAlpha=.2;c.fillStyle=o.color;c.fill();c.globalAlpha=1}c.strokeStyle=o.color||'#263b55';c.lineWidth=1.8;c.lineJoin='round';c.lineCap='round';c.stroke()});c.restore()}
 function renderAIVariants(){
