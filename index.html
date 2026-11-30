@@ -1261,21 +1261,28 @@ async function generateTenAIVariants(){
  catch(e){aiMsg('لم تبدأ الاقتراحات: '+e.message,'error');return}
  aiVariantBusy=true;aiVariants=[];aiSelectedVariant=-1;$('aiVariantsGrid').innerHTML='';$('aiGenerateVariants').disabled=true;$('aiGenerate').disabled=true;$('aiPreview').classList.remove('show');
  const extra=$('aiExtraTouches').value.trim(),base=$('aiPrompt').value.trim();
+ const generated=new Array(AI_VARIANT_STYLES.length);let nextIndex=0,completed=0;
+ $('aiVariantsStatus').textContent='يحلل الصورة مرة واحدة ثم ينشئ التشكيلات بالتوازي...';
  try{
-  for(let i=0;i<AI_VARIANT_STYLES.length;i++){
-   const style=AI_VARIANT_STYLES[i];
-   try{
-    const prompt=['مهمة ابتكار تصميم جديدة وليست تتبعاً للصورة: استخدم الصورة مرجعاً لفهم الفكرة والموضوع فقط، ثم أعد ابتكار النقشة بتكوين مختلف واضح ومميز رقم '+(i+1)+'.','لا تعِد رسم الصورة كما هي، ولا تكتفِ بتغيير اللون أو الحجم أو سماكة الخطوط. يجب أن تضيف عناصر زخرفية جديدة غير موجودة في المرجع، وتغيّر توزيع العناصر والتكوين العام بوضوح مع بقاء العنصر الرئيسي معروفاً.','ابتكر إضافات فعلية مثل وحدات نباتية أو أوراق ملتفة أو براعم صغيرة أو إطار زخرفي أو أرابيسك أو وحدات هندسية أو نقاط لؤلؤية أو خطوط ساتان محيطة، واختر ما يلائم موضوع الصورة ولا تجمعها كلها عشوائياً.','اجعل الإضافات جزءاً من تصميم متكامل متوازن، بتدرج أحجام واضح ومساحات تنفس، واجعلها قابلة للتحويل إلى غرز تطريز حقيقية. لا تنشئ مجرد نسخة مطابقة أو تتبعاً للصورة.','اتجاه هذه التشكيلة: '+style.prompt,base?'توجيه المستخدم: '+base:'',extra?'اللمسات الإضافية المطلوبة: '+extra:'','أنشئ على الأقل 8 عناصر هندسية ذات أدوار مختلفة، بينها 3 عناصر جديدة على الأقل غير موجودة في المرجع، مع تفاصيل زخرفية واضحة. لا تستخدم نصوصاً أو عناصر فوتوغرافية. اجعل كل النقاط ضمن مساحة التصميم.'].filter(Boolean).join(' ');
-    const fd=new FormData();fd.append('prompt',prompt);fd.append('width_mm',String(readNum('fabricW',300)));fd.append('height_mm',String(readNum('fabricH',300)));fd.append('fabric',$('fabric').value);fd.append('creative_mode','embellish');fd.append('image',aiImageFile);
-    const res=await fetch(aiBase()+'/api/ai/design',{method:'POST',body:fd});const data=await aiReadJson(res);
-    if(!Array.isArray(data.objects)||!data.objects.length)throw new Error('لم ينتج أشكالاً');
-    const objects=normalizeAIObjects(data,prompt);objects.forEach(o=>o.stitches=buildStitches(o));
-    const invalid=objects.find(o=>!o.points||o.points.length<(o.closed?9:4)||!o.stitches?.length||o.stitches.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>readNum('fabricW',300)||p.y>readNum('fabricH',300)));
-    if(invalid)throw new Error('هندسة غير صالحة');
-    aiVariants.push({name:style.name,summary:data.summary||style.prompt,objects});
-    $('aiVariantsStatus').textContent='تم تجهيز '+aiVariants.length+' من 10 تشكيلات...';renderAIVariants();
-   }catch(e){console.warn('AI variant '+(i+1)+' failed:',e);$('aiVariantsStatus').textContent='تم تجهيز '+aiVariants.length+' من 10؛ تعذر إنشاء الاقتراح '+(i+1)+'. جارٍ تجربة البقية.'}
+  async function worker(){
+   while(true){
+    const i=nextIndex++;if(i>=AI_VARIANT_STYLES.length)return;
+    const style=AI_VARIANT_STYLES[i];
+    try{
+     const prompt=['مهمة ابتكار تصميم جديدة وليست تتبعاً للصورة: استخدم الصورة مرجعاً لفهم الفكرة والموضوع فقط، ثم أعد ابتكار النقشة بتكوين مختلف واضح ومميز رقم '+(i+1)+'.','لا تعِد رسم الصورة كما هي، ولا تكتفِ بتغيير اللون أو الحجم أو سماكة الخطوط. أضف عناصر زخرفية جديدة غير موجودة في المرجع، وغيّر توزيع العناصر والتكوين العام مع بقاء العنصر الرئيسي معروفاً.','ابتكر إضافات تلائم موضوع الصورة مثل وحدات نباتية أو أوراق ملتفة أو براعم أو إطار زخرفي أو أرابيسك أو وحدات هندسية أو نقاط لؤلؤية أو خطوط ساتان محيطة، دون تكديس عشوائي.','اجعل التصميم متوازناً وقابلاً للتحويل إلى غرز تطريز حقيقية. اتجاه التشكيلة: '+style.prompt,base?'توجيه المستخدم: '+base:'',extra?'اللمسات الإضافية المطلوبة: '+extra:'','أنشئ 8 إلى 12 عنصراً هندسياً بأدوار مختلفة، بينها 3 إضافات جديدة على الأقل. كل النقاط ضمن مساحة التصميم. لا تستخدم نصوصاً أو عناصر فوتوغرافية.'].filter(Boolean).join(' ');
+     const fd=new FormData();fd.append('prompt',prompt);fd.append('width_mm',String(readNum('fabricW',300)));fd.append('height_mm',String(readNum('fabricH',300)));fd.append('fabric',$('fabric').value);fd.append('creative_mode','embellish');fd.append('image',aiImageFile);
+     const res=await fetch(aiBase()+'/api/ai/design',{method:'POST',body:fd});const data=await aiReadJson(res);
+     if(!Array.isArray(data.objects)||!data.objects.length)throw new Error('لم ينتج أشكالاً');
+     const objects=normalizeAIObjects(data,prompt);objects.forEach(o=>o.stitches=buildStitches(o));
+     const invalid=objects.find(o=>!o.points||o.points.length<(o.closed?9:4)||!o.stitches?.length||o.stitches.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.y)||p.x<0||p.y<0||p.x>readNum('fabricW',300)||p.y>readNum('fabricH',300)));
+     if(invalid)throw new Error('هندسة غير صالحة');
+     generated[i]={name:style.name,summary:data.summary||style.prompt,objects};
+    }catch(e){console.warn('AI variant '+(i+1)+' failed:',e)}
+    completed++;aiVariants=generated.filter(Boolean);$('aiVariantsStatus').textContent='تم تجهيز '+completed+' من 10؛ المتاح '+aiVariants.length+'.';renderAIVariants();
+   }
   }
+  await Promise.all(Array.from({length:3},()=>worker()));
+  aiVariants=generated.filter(Boolean);
   if(aiVariants.length){
    aiSelectedVariant=0;aiProposal=aiVariants[0].objects;renderAIVariants();$('aiSummary').textContent=aiVariants[0].summary;$('aiObjects').innerHTML='';
    aiProposal.forEach(o=>{const li=document.createElement('li');li.textContent=o.name+' — '+o.opts.fill.toUpperCase()+' — '+o.stitches.length+' غرزة تقديرية';$('aiObjects').appendChild(li)});
