@@ -1255,7 +1255,8 @@ const AI_VARIANT_STYLES=[
 function drawAIVariantCanvas(canvas,objects){const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height,pad=14,paths=objects.map(o=>({o,pts:pathFor(o)})).filter(x=>x.pts?.length);c.clearRect(0,0,w,h);c.fillStyle='#f7f5ee';c.fillRect(0,0,w,h);if(!paths.length)return;const all=paths.flatMap(x=>x.pts),minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x)),minY=Math.min(...all.map(p=>p.y)),maxY=Math.max(...all.map(p=>p.y)),sc=Math.min((w-pad*2)/Math.max(1,maxX-minX),(h-pad*2)/Math.max(1,maxY-minY)),ox=(w-(maxX-minX)*sc)/2-minX*sc,oy=(h-(maxY-minY)*sc)/2-minY*sc;c.save();c.beginPath();c.rect(2,2,w-4,h-4);c.clip();paths.forEach(({o,pts})=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(ox+p.x*sc,oy+p.y*sc):c.moveTo(ox+p.x*sc,oy+p.y*sc));if(o.closed)c.closePath();if(o.closed){c.globalAlpha=.2;c.fillStyle=o.color;c.fill();c.globalAlpha=1}c.strokeStyle=o.color||'#263b55';c.lineWidth=1.8;c.lineJoin='round';c.lineCap='round';c.stroke()});c.restore()}
 function renderAIVariants(){
  const grid=$('aiVariantsGrid');grid.innerHTML='';
- aiVariants.forEach((v,i)=>{
+ aiVariants.forEach(v=>{
+  const i=v.index;
   const card=document.createElement('div');
   card.style.cssText='border:2px solid '+(i===aiSelectedVariant?'#2563eb':'#d8e0e9')+';border-radius:10px;padding:9px;background:#fff;min-width:0;box-shadow:'+(i===aiSelectedVariant?'0 0 0 2px #dbeafe':'none');
   const title=document.createElement('b');title.textContent=(i+1)+'. '+v.name;title.style.cssText='display:block;margin-bottom:7px;font-size:13px';
@@ -1285,16 +1286,16 @@ async function generateTenAIVariants(){
      const fd=new FormData();fd.append('style',style.prompt);fd.append('prompt',[base,extra].filter(Boolean).join(' — '));fd.append('image',aiImageFile);
      const res=await fetch(aiBase()+'/api/ai/image-variant',{method:'POST',body:fd});const data=await aiReadJson(res);
      if(!data.ok||typeof data.image_data_url!=='string'||!data.image_data_url.startsWith('data:image/'))throw new Error('لم يرجع نموذج الصور صورة صالحة');
-     generated[i]={name:style.name,summary:data.summary||style.prompt,imageDataUrl:data.image_data_url};
+     generated[i]={index:i,name:style.name,summary:data.summary||style.prompt,imageDataUrl:data.image_data_url};
     }catch(e){console.warn('AI image variant '+(i+1)+' failed:',e);generated[i]=null}
-    completed++;aiVariants=generated.filter(Boolean);$('aiVariantsStatus').textContent='تم إنشاء '+completed+' من 10 صور؛ الصور الجاهزة '+aiVariants.length+'.';renderAIVariants();
+    completed++;aiVariants=generated.filter(Boolean);if(aiSelectedVariant<0&&generated[i]){aiSelectedVariant=i;aiSelectedGeneratedDataUrl=generated[i].imageDataUrl;$('aiConvertVariant').disabled=false}$('aiVariantsStatus').textContent='تم إنشاء '+completed+' من 10 صور؛ الصور الجاهزة '+aiVariants.length+'.';renderAIVariants();
    }
   }
   await Promise.all(Array.from({length:3},()=>worker()));
   aiVariants=generated.filter(Boolean);renderAIVariants();
   if(aiVariants.length){
-   aiSelectedVariant=0;aiSelectedGeneratedDataUrl=aiVariants[0].imageDataUrl;$('aiConvertVariant').disabled=false;renderAIVariants();
-   $('aiVariantsStatus').textContent='اكتمل إنشاء '+aiVariants.length+' من 10 نقشات مصوّرة. اختر النقشة الأقرب ثم حوّلها إلى غرز.';
+   const firstReady=generated.find(v=>v);aiSelectedVariant=firstReady.index;aiSelectedGeneratedDataUrl=firstReady.imageDataUrl;$('aiConvertVariant').disabled=false;renderAIVariants();
+   $('aiVariantsStatus').textContent='اكتمل إنشاء '+aiVariants.length+' من 10 نقشات مصوّرة. أول نقشة جاهزة محددة تلقائياً؛ يمكنك تحويلها الآن أو اختيار غيرها.';
    aiMsg('تم إنشاء صور نقشات تطريز فعلية مستوحاة من صورتك. لم نضف أي تصميم إلى المشروع بعد.','ok');
   }else{
    $('aiVariantsStatus').textContent='لم تُنشأ صور. قد لا يكون نموذج FLUX.2 Klein 4B مفعّلاً في حساب Cloudflare أو انتهت الحصة.';
