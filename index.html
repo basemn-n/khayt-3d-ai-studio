@@ -1958,4 +1958,33 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
   <div style="display:flex;gap:8px;justify-content:flex-start;flex-wrap:wrap"><button class="btn primary" id="traceCropApply" type="button" disabled>اعتماد القص واستخراج النقشة</button><button class="btn" id="traceCropCancel" type="button">إلغاء</button></div>
  </div>
 </div>
+
+<script>
+/* UI recovery: keep the AI designer and main embroidery board reachable
+   even if an earlier optional UI initializer fails. */
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const modal=byId('aiModal'), launch=byId('openAI'), close=byId('closeAI');
+ const board=byId('board'), layoutBoard=byId('layoutBoard');
+ if(launch&&modal){
+  launch.addEventListener('click',()=>{
+   modal.classList.add('open');
+   modal.style.display='grid';
+   modal.setAttribute('aria-hidden','false');
+   const prompt=byId('aiPrompt');
+   if(prompt) setTimeout(()=>prompt.focus(),0);
+  });
+ }
+ const hide=()=>{if(modal){modal.classList.remove('open');modal.style.display='none';modal.setAttribute('aria-hidden','true')}};
+ if(close)close.addEventListener('click',hide);
+ if(modal)modal.addEventListener('click',e=>{if(e.target===modal)hide()});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal?.classList.contains('open'))hide()});
+ // Restore the embroidery workspace as the default view; retain all project data.
+ if(board){board.style.display='block';board.style.visibility='visible'}
+ if(layoutBoard){layoutBoard.style.display='none'}
+ const layoutBar=byId('layoutViewBar');if(layoutBar)layoutBar.style.display='none';
+ const hint=byId('canvasHint');if(hint)hint.style.display='block';
+})();
+</script>
+
 </body></html>
