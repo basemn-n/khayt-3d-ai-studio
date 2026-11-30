@@ -1382,7 +1382,7 @@ for(let i=0;i<Math.min(simCursor,simSequence.length);i++){
  if(st.jump||st.travel){if($('showJumps').checked&&prev){jumpPath.moveTo(prev.x,prev.y);jumpPath.lineTo(p.x,p.y)}prev=p;continue}
  if(prev){
   const color=st.color||'#176447',dx=p.x-prev.x,dy=p.y-prev.y,len=Math.hypot(dx,dy),stitchTool=S.objects[st.objectIndex]?.tool||'fusion',threadWidth=stitchTool==='inputC'||stitchTool==='satinWide'?2.05:stitchTool==='run'||stitchTool==='triple'||stitchTool==='backstitch'?1.0:1.4;
-  if(len>0.35){
+  if(len>0.015){
    const nx=-dy/len,ny=dx/len;
    ctx.save();ctx.lineCap='round';
    ctx.strokeStyle='rgba(255,255,255,.96)';ctx.lineWidth=threadWidth+2.8;ctx.beginPath();ctx.moveTo(prev.x,prev.y);ctx.lineTo(p.x,p.y);ctx.stroke();
