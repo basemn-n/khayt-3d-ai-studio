@@ -919,7 +919,75 @@ body{background:radial-gradient(ellipse at 82% -10%,#40205b55,transparent 35%),l
 @media(max-width:1150px){.layout{grid-template-columns:205px minmax(0,1fr)!important}.workarea{grid-template-columns:minmax(0,1fr) 270px!important}.top{padding:0 12px!important}.brand{min-width:180px!important}.brand-copy strong{font-size:21px!important}}
 @media(max-width:900px){.app{display:flex;flex-direction:column;min-height:100dvh}.top{height:auto;min-height:70px;flex-wrap:wrap;padding:9px 12px!important}.top-actions{width:100%;overflow-x:auto}.layout{height:auto;min-height:0;display:flex;flex-direction:column}.nav{display:flex;overflow-x:auto;flex:none;padding:7px!important;border:0;border-bottom:1px solid #59486a!important}.nav-title{display:none}.step{min-width:150px;min-height:46px;margin:0 3px!important}.center{overflow:visible}.stage-head{height:auto;min-height:38px}.workarea{display:flex;flex-direction:column;padding:0 8px 9px!important}.canvas-card{min-height:65vh!important}.canvas-wrap{min-height:420px!important}.props{display:block;min-height:0}.bottom{overflow-x:auto;white-space:nowrap}}
 @media(max-width:560px){.brand{min-width:0!important;flex:1}.brand .logo{width:46px;height:46px}.brand-copy strong{font-size:19px!important}.project-name{width:125px}.canvas-toolbar{min-height:51px}.canvas-toolbar .btn{min-width:57px;min-height:43px}.canvas-card{min-height:58vh!important}.canvas-wrap{min-height:360px!important}}
-\n/* Khayt assistant quick workflows */\n.ka-quick-actions{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 9px}.ka-quick-actions button{border:1px solid #d7c39f;background:linear-gradient(135deg,#fffaf1,#f4ecdf);color:#382b45;border-radius:10px;padding:8px 11px;font-weight:800;font-size:11px;cursor:pointer}.ka-quick-actions button:hover{border-color:#b68a4d;box-shadow:0 3px 12px #8c6b3922;transform:translateY(-1px)}.ka-quick-actions button:focus-visible{outline:2px solid #a98750;outline-offset:2px}\n</style></head>
+\n/* Khayt assistant quick workflows */\n.ka-quick-actions{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 9px}.ka-quick-actions button{border:1px solid #d7c39f;background:linear-gradient(135deg,#fffaf1,#f4ecdf);color:#382b45;border-radius:10px;padding:8px 11px;font-weight:800;font-size:11px;cursor:pointer}.ka-quick-actions button:hover{border-color:#b68a4d;box-shadow:0 3px 12px #8c6b3922;transform:translateY(-1px)}.ka-quick-actions button:focus-visible{outline:2px solid #a98750;outline-offset:2px}\n
+/* KHAYT FIX: keep the studio header and workspace inside the viewport */
+@media (min-width: 901px){
+ html,body{height:100%!important;min-height:100%!important;overflow:hidden!important}
+ .app{
+  height:100dvh!important;min-height:0!important;
+  display:grid!important;grid-template-rows:118px minmax(0,1fr) 34px!important;
+  overflow:hidden!important
+ }
+ .top{
+  height:118px!important;min-height:118px!important;max-height:118px!important;
+  display:grid!important;grid-template-columns:minmax(250px,1fr) 190px!important;
+  grid-template-rows:58px 48px!important;align-content:center!important;
+  align-items:center!important;gap:2px 16px!important;padding:6px 20px!important;
+  overflow:hidden!important
+ }
+ .brand{grid-column:1;grid-row:1;min-width:0!important}
+ .project-name{grid-column:2;grid-row:1;width:100%!important;max-width:none!important}
+ .top-actions{
+  grid-column:1/-1!important;grid-row:2!important;width:100%!important;
+  min-width:0!important;max-width:none!important;flex-wrap:nowrap!important;
+  overflow-x:auto!important;overflow-y:hidden!important;padding:2px 0!important;
+  gap:7px!important
+ }
+ .top-actions .btn,#openProject{flex:0 0 auto!important;min-height:34px!important;padding:7px 10px!important}
+ .layout{
+  height:auto!important;min-height:0!important;max-height:none!important;
+  display:grid!important;grid-template-columns:228px minmax(0,1fr)!important;
+  overflow:hidden!important;align-items:stretch!important
+ }
+ .nav{position:relative!important;top:auto!important;height:100%!important;min-height:0!important;overflow-y:auto!important}
+ .center{height:100%!important;min-height:0!important;overflow:hidden!important;padding:0 12px 10px!important}
+ .stage-head{height:62px!important;min-height:62px!important;max-height:62px!important;
+  margin:8px 0!important;padding:8px 14px!important;flex:none!important}
+ .workarea{
+  height:calc(100% - 78px)!important;min-height:0!important;max-height:none!important;
+  grid-template-columns:minmax(0,1fr) clamp(270px,22vw,320px)!important;
+  gap:10px!important;padding:0 0 2px!important;overflow:hidden!important;align-items:stretch!important
+ }
+ .canvas-card{height:100%!important;min-height:0!important;max-height:100%!important;overflow:hidden!important}
+ .canvas-toolbar{flex:0 0 auto!important;min-height:40px!important;max-height:46px!important;
+  flex-wrap:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important;padding:5px 7px!important}
+ .canvas-toolbar .btn{min-height:32px!important;max-height:36px!important;padding:5px 8px!important}
+ #viewZoomBar{min-height:34px!important;max-height:36px!important}
+ .canvas-toolbar[style*="border-top"]{min-height:34px!important;max-height:36px!important}
+ .canvas-wrap{flex:1 1 0!important;height:auto!important;min-height:0!important;max-height:none!important;padding:8px!important;overflow:hidden!important}
+ .canvas-wrap canvas{max-height:100%!important;max-width:100%!important}
+ .canvas-footer{flex:0 0 34px!important;min-height:34px!important;max-height:34px!important}
+ .props{
+  position:relative!important;top:auto!important;height:100%!important;min-height:0!important;
+  max-height:100%!important;overflow-y:auto!important;align-self:stretch!important
+ }
+ .props .object-list{max-height:155px!important;overflow-y:auto!important}
+ .props>h3{position:sticky!important;top:0!important}
+ .bottom{min-height:34px!important;max-height:34px!important;overflow:hidden!important}
+}
+@media (max-width:900px){
+ .top{height:auto!important;min-height:0!important;max-height:none!important;display:flex!important;flex-wrap:wrap!important;padding:9px 12px!important}
+ .brand{flex:1 1 220px!important;min-width:0!important}
+ .project-name{flex:0 1 170px!important;max-width:45vw!important}
+ .top-actions{width:100%!important;flex-wrap:nowrap!important;overflow-x:auto!important}
+ .layout{height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+ .center{height:auto!important;overflow:visible!important}
+ .workarea{height:auto!important;max-height:none!important;overflow:visible!important}
+ .canvas-card{height:auto!important;min-height:520px!important}
+ .canvas-wrap{min-height:380px!important}
+ .props{height:auto!important;min-height:0!important;max-height:none!important}
+}
+</style></head>
 <body><div class="app">
 <header class="top"><div class="brand"><div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48" role="img"><defs><linearGradient id="khaytGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b7"/><stop offset=".48" stop-color="#d9a84f"/><stop offset="1" stop-color="#8b5b1c"/></linearGradient></defs><path d="M12 15c0-4 24-4 24 0v18c0 4-24 4-24 0z" fill="#30104b" stroke="url(#khaytGold)" stroke-width="2.2"/><path d="M12 15c0 4 24 4 24 0M12 20c0 4 24 4 24 0M12 25c0 4 24 4 24 0M12 30c0 4 24 4 24 0" fill="none" stroke="url(#khaytGold)" stroke-width="2"/><path d="M24 7v5m-4-5h8M24 33v7m-4 0h8" stroke="url(#khaytGold)" stroke-width="2.3" stroke-linecap="round"/><path d="M35 7l-8 15m8-15 3 1-8 15" stroke="#f4d58b" stroke-width="1.6" stroke-linecap="round"/><circle cx="27" cy="23" r="1.4" fill="#f4d58b"/></svg></div><div class="brand-copy"><strong>خيط <b>3D</b></strong><small>استوديو تصميم التطريز الاحترافي</small></div></div><input id="projectName" class="project-name" value="تصميم جديد" aria-label="اسم المشروع"><div class="top-actions"><button class="btn ai-launch" id="openAI">✦ صمّم بالذكاء الاصطناعي</button><button class="btn" id="newProject">＋ جديد</button><label class="btn" id="openProject" style="position:relative;overflow:hidden">فتح<input id="projectFile" type="file" accept=".json,application/json" aria-label="اختر ملف المشروع" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label><button class="btn" id="saveProject">حفظ المشروع</button><button class="btn" id="khaytAgentConnect">ربط ChatGPT</button><button class="btn primary" id="khaytAssistantLauncher" type="button" style="background:#174ea6;color:#fff;border-color:#174ea6">✦ مساعد خيط الذكي</button><button class="btn" id="khaytAgentCopy" style="display:none">نسخ رمز الربط</button><button class="btn primary" id="exportDST">تصدير DST</button></div></header>
 <div class="layout"><nav class="nav"><div class="nav-title">مراحل العمل — من البداية إلى الإنتاج</div><button class="step active" data-step="0"><span class="num">1</span> إعداد المشروع والقماش</button><button class="step" data-step="1"><span class="num">2</span> استيراد الصورة وتجهيزها</button><button class="step" data-step="2"><span class="num">3</span> رسم الأشكال والمسارات</button><button class="step" data-step="3"><span class="num">4</span> التعبئة المعقدة والحصير</button><button class="step" data-step="4"><span class="num">5</span> مدخلات A / B / C والساتان</button><button class="step" data-step="5"><span class="num">6</span> الخطوط والزخارف</button><button class="step" data-step="6"><span class="num">7</span> الأبليك ثلاثي المراحل</button><button class="step" data-step="7"><span class="num">8</span> محاكاة الغرز والمراجعة</button><button class="step" data-step="8"><span class="num">9</span> التصدير والإنتاج</button><button class="step" data-step="9"><span class="num">10</span> تخطيط القماش والقص</button></nav>
