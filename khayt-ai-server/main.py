@@ -1363,6 +1363,137 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
     }
     return traced
 
+
+@app.post("/api/ai/segment-motif")
+async def segment_motif_image(
+    image: UploadFile = File(...),
+    rect: str = Form(...),
+    foreground_mask: UploadFile | None = File(default=None),
+    background_mask: UploadFile | None = File(default=None),
+) -> dict[str, Any]:
+    """Segment an embroidery motif from garment/fabric using GrabCut plus optional user brush hints."""
+    content_type = (image.content_type or "").lower()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=415, detail="صيغة الصورة يجب أن تكون PNG أو JPG أو WEBP.")
+    raw = await image.read()
+    if not raw or len(raw) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="حجم الصورة فارغ أو يتجاوز 12 ميجابايت.")
+    try:
+        import cv2
+        import numpy as np
+        source = cv2.imdecode(np.frombuffer(raw, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if source is None:
+            raise ValueError("invalid image")
+        source_h, source_w = source.shape[:2]
+        if min(source_w, source_h) < 24:
+            raise HTTPException(status_code=422, detail="الصورة صغيرة جداً للعزل.")
+        try:
+            region = json.loads(rect)
+            rx, ry, rw, rh = [float(region[k]) for k in ("x", "y", "w", "h")]
+        except Exception as exc:
+            raise HTTPException(status_code=422, detail="حدد مستطيلاً حول النقشة أولاً.") from exc
+        if not all(math.isfinite(v) for v in (rx, ry, rw, rh)) or rw <= 0 or rh <= 0:
+            raise HTTPException(status_code=422, detail="حدود التحديد غير صالحة.")
+        # Rect coordinates are normalized to the original image so large images can be resized safely.
+        x = max(0, min(source_w - 1, int(round(rx * source_w))))
+        y = max(0, min(source_h - 1, int(round(ry * source_h))))
+        right = max(x + 1, min(source_w, int(round((rx + rw) * source_w))))
+        bottom = max(y + 1, min(source_h, int(round((ry + rh) * source_h))))
+        max_side = 1200
+        factor = min(max_side / max(source_w, source_h), 1.0)
+        if factor < 1:
+            work_w, work_h = max(24, int(source_w * factor)), max(24, int(source_h * factor))
+            source = cv2.resize(source, (work_w, work_h), interpolation=cv2.INTER_AREA)
+        else:
+            work_h, work_w = source_h, source_w
+        sx, sy = work_w / source_w, work_h / source_h
+        x0, y0 = int(round(x * sx)), int(round(y * sy))
+        x1, y1 = int(round(right * sx)), int(round(bottom * sy))
+        rect_w, rect_h = x1 - x0, y1 - y0
+        if rect_w < 12 or rect_h < 12:
+            raise HTTPException(status_code=422, detail="المستطيل المحدد صغير جداً.")
+        gc_mask = np.full((work_h, work_w), cv2.GC_BGD, dtype=np.uint8)
+        gc_mask[y0:y1, x0:x1] = cv2.GC_PR_FGD
+        gc_mask[y0:y1, x0:x1][0:1, :] = cv2.GC_PR_FGD
+        # A user-marked foreground/background pixel is a hard GrabCut constraint.
+        async def read_hint(upload: UploadFile | None) -> Any:
+            if upload is None:
+                return None
+            data = await upload.read()
+            if not data:
+                return None
+            hint = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+            if hint is None:
+                raise HTTPException(status_code=422, detail="تعذر قراءة علامات التحديد اليدوية.")
+            if hint.shape[:2] != (source_h, source_w):
+                hint = cv2.resize(hint, (source_w, source_h), interpolation=cv2.INTER_NEAREST)
+            if (work_w, work_h) != (source_w, source_h):
+                hint = cv2.resize(hint, (work_w, work_h), interpolation=cv2.INTER_NEAREST)
+            return hint > 0
+        fg = await read_hint(foreground_mask)
+        bg = await read_hint(background_mask)
+        if fg is not None:
+            gc_mask[fg] = cv2.GC_FGD
+        if bg is not None:
+            gc_mask[bg] = cv2.GC_BGD
+        # GrabCut requires at least one probable foreground and background sample.
+        bgd_model = np.zeros((1, 65), np.float64)
+        fgd_model = np.zeros((1, 65), np.float64)
+        try:
+            cv2.grabCut(source, gc_mask, (x0, y0, rect_w, rect_h), bgd_model, fgd_model, 6, cv2.GC_INIT_WITH_MASK)
+        except cv2.error as exc:
+            raise HTTPException(status_code=422, detail="تعذر فصل النقشة بهذه العلامات. وسّع التحديد أو أضف علامات خضراء على النقشة وحمراء على القماش.") from exc
+        binary = np.where((gc_mask == cv2.GC_FGD) | (gc_mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+        # Keep only foreground within the selected ROI; never include pixels outside it.
+        roi = np.zeros_like(binary)
+        roi[y0:y1, x0:x1] = 255
+        binary = cv2.bitwise_and(binary, roi)
+        # Remove tiny isolated specks while retaining thin embroidery strokes.
+        count, labels, stats, _ = cv2.connectedComponentsWithStats(binary, 8)
+        cleaned = np.zeros_like(binary)
+        min_area = max(2, int(work_w * work_h * 0.000002))
+        for idx in range(1, count):
+            if int(stats[idx, cv2.CC_STAT_AREA]) >= min_area:
+                cleaned[labels == idx] = 255
+        binary = cleaned
+        ys, xs = np.where(binary > 0)
+        if len(xs) < 40:
+            raise HTTPException(status_code=422, detail="لم يتم العثور على نقشة واضحة داخل التحديد. جرّب تحديداً أضيق أو أضف علامات يدوية.")
+        bx0, bx1 = int(xs.min()), int(xs.max()) + 1
+        by0, by1 = int(ys.min()), int(ys.max()) + 1
+        area_ratio = float(np.count_nonzero(binary)) / float(max(1, rect_w * rect_h))
+        if area_ratio < 0.002 or area_ratio > 0.94:
+            raise HTTPException(status_code=422, detail="نتيجة العزل غير موثوقة؛ أضف علامات على النقشة والقماش ثم أعد المحاولة.")
+        # Slight edge feathering avoids jagged cut-outs without blurring the motif itself.
+        alpha = cv2.GaussianBlur(binary, (3, 3), 0.55)
+        crop = source[by0:by1, bx0:bx1]
+        alpha_crop = alpha[by0:by1, bx0:bx1]
+        rgba = cv2.cvtColor(crop, cv2.COLOR_BGR2BGRA)
+        rgba[:, :, 3] = alpha_crop
+        ok, encoded = cv2.imencode(".png", rgba)
+        if not ok:
+            raise ValueError("png encode failed")
+        return {
+            "ok": True,
+            "image_data_url": "data:image/png;base64," + base64.b64encode(encoded.tobytes()).decode("ascii"),
+            "width_px": int(bx1 - bx0),
+            "height_px": int(by1 - by0),
+            "source_width_px": int(source_w),
+            "source_height_px": int(source_h),
+            "foreground_ratio": round(area_ratio, 4),
+            "bbox": {"x": round(bx0 / sx), "y": round(by0 / sy), "width": round((bx1 - bx0) / sx), "height": round((by1 - by0) / sy)},
+            "method": "OpenCV GrabCut + manual foreground/background hints",
+            "manual_foreground_marks": int(np.count_nonzero(fg)) if fg is not None else 0,
+            "manual_background_marks": int(np.count_nonzero(bg)) if bg is not None else 0,
+            "note": "معاينة شفافة قابلة للمراجعة؛ راجع الحواف والتفاصيل الدقيقة قبل اعتمادها."
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Motif segmentation failed")
+        raise HTTPException(status_code=422, detail="تعذر تنفيذ عزل النقشة. جرّب صورة أوضح أو حدّد المنطقة بصورة أدق.") from exc
+
+
 @app.post("/api/ai/image-variant")
 async def create_embroidery_image_variant(
     style: str = Form(default=""),
