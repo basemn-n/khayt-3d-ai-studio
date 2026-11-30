@@ -1145,6 +1145,53 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             rejected += 1
             continue
         hierarchy = hierarchy[0]
+        component_object_start = len(objects)
+
+        def append_contour_fallback() -> int:
+            """Preserve a rejected connected detail as a real outline run, never discard it silently."""
+            added = 0
+            ordered_contours = sorted(
+                contours,
+                key=lambda item: float(cv2.arcLength(item, True)),
+                reverse=True,
+            )
+            for fallback_contour in ordered_contours:
+                perimeter_fallback = float(cv2.arcLength(fallback_contour, True))
+                if perimeter_fallback < 5.0:
+                    continue
+                raw_fallback = fallback_contour.reshape((-1, 2))
+                polygon_fallback = cv2.approxPolyDP(
+                    fallback_contour,
+                    max(0.2, min(0.65, perimeter_fallback * 0.0005)),
+                    True,
+                ).reshape((-1, 2))
+                if len(polygon_fallback) < 3:
+                    polygon_fallback = raw_fallback
+                polygon_fallback = sample_path(
+                    np.vstack((polygon_fallback, polygon_fallback[0])),
+                    256,
+                    3,
+                )[:-1]
+                if len(np.unique(polygon_fallback, axis=0)) < 3:
+                    continue
+                fallback_points = [to_point(px, py) for px, py in polygon_fallback]
+                if len({(point["x"], point["y"]) for point in fallback_points}) < 3:
+                    continue
+                objects.append({
+                    "name": f"تفصيل محفوظ بالمسار {len(objects)+1}",
+                    "type": "run",
+                    "points": fallback_points,
+                    "closed": True,
+                    "color": "#000000",
+                    "fill": "run",
+                    "spacing": 0.4,
+                    "stitch_length": 1.8,
+                    "max_stitch_length": 4.5,
+                })
+                added += 1
+                if added >= 4 or len(objects) >= 250:
+                    break
+            return added
 
         # Contour hierarchy is retained for genuinely wide filled regions.
         # For thin components, the centerline branch below takes precedence:
@@ -1183,8 +1230,12 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                     "max_stitch_length": 5.0,
                 })
                 skeleton_path_count += 1
-            if not paths:
-                rejected += 1
+            if len(objects) == component_object_start:
+                fallback_added = append_contour_fallback()
+                if fallback_added:
+                    logger.info("Recovered thin connected component with %s contour fallback path(s)", fallback_added)
+                else:
+                    rejected += 1
             continue
 
         # Keep every contour level: even depths are filled islands, odd depths are holes.
@@ -1250,6 +1301,12 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
             })
             if len(objects) >= 250:
                 break
+        if len(objects) == component_object_start:
+            fallback_added = append_contour_fallback()
+            if fallback_added:
+                logger.info("Recovered rejected connected component with %s contour fallback path(s)", fallback_added)
+            else:
+                rejected += 1
         if len(objects) >= 250:
             break
 
@@ -1287,6 +1344,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         "rejected_components": rejected,
         "detected_holes": detected_holes, "preserved_holes": preserved_holes,
         "skeleton_centerline_paths": skeleton_path_count,
+        "contour_fallback_paths": sum(1 for item in traced["objects"] if item["name"].startswith("تفصيل محفوظ بالمسار")),
         "closed_outline_fills": closed_outline_fills,
         "thin_stroke_threshold_px": round(thin_width_limit, 2),
         "maximum_component_stroke_width_px": round(max_width, 2),
