@@ -137,6 +137,35 @@ async def cloudflare_run(model: str, payload: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=502, detail="أعادت Cloudflare استجابة غير مفهومة.") from exc
 
 
+async def cloudflare_run_multipart(model: str, data: dict[str, str], files: dict[str, tuple[str, bytes, str]]) -> dict[str, Any]:
+    account_id, token = cloudflare_credentials()
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
+    try:
+        async with httpx.AsyncClient(timeout=180.0) as session:
+            response = await session.post(url, headers={"Authorization": f"Bearer {token}"}, data=data, files=files)
+        if response.status_code == 429:
+            raise HTTPException(status_code=429, detail="وصلت إلى الحصة المجانية اليومية لـ Cloudflare AI. انتظر إعادة ضبط الحصة اليومية ثم أعد المحاولة.")
+        if response.status_code in (401, 403):
+            logger.warning("Cloudflare image model rejected credentials or model access.")
+            raise HTTPException(status_code=503, detail="حساب Cloudflare لم يمنح الخادم صلاحية استخدام نموذج توليد الصور FLUX.2 Klein 4B.")
+        if response.status_code >= 400:
+            logger.warning("Cloudflare image generation returned HTTP %s: %s", response.status_code, response.text[:500])
+            raise HTTPException(status_code=502, detail="فشل نموذج الصور في إنشاء النقشة. تحقق من إتاحة النموذج في حساب Cloudflare ثم أعد المحاولة.")
+        payload = response.json()
+        if not payload.get("success", True):
+            raise HTTPException(status_code=502, detail="أعاد نموذج الصور استجابة غير ناجحة.")
+        result = payload.get("result")
+        return result if isinstance(result, dict) else {}
+    except HTTPException:
+        raise
+    except httpx.HTTPError as exc:
+        logger.warning("Cloudflare image generation request failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="انقطع الاتصال بنموذج توليد الصور. حاول مرة أخرى.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=502, detail="أعاد نموذج الصور استجابة غير مفهومة.") from exc
+
+
+
 class Point(BaseModel):
     x: float = Field(ge=0, le=1)
     y: float = Field(ge=0, le=1)
@@ -1272,6 +1301,93 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
         ),
     }
     return traced
+
+@app.post("/api/ai/image-variant")
+async def create_embroidery_image_variant(
+    style: str = Form(default=""),
+    prompt: str = Form(default=""),
+    image: UploadFile = File(...),
+) -> dict[str, Any]:
+    """Generate a real embroidery artwork variation from a user reference image."""
+    if AI_PROVIDER != "cloudflare":
+        raise HTTPException(status_code=503, detail="توليد صور النقشات متاح حالياً عبر Cloudflare Workers AI فقط.")
+    content_type = (image.content_type or "").lower()
+    if content_type not in ALLOWED_IMAGE_TYPES:
+        raise HTTPException(status_code=415, detail="صيغة الصورة يجب أن تكون PNG أو JPG أو WEBP.")
+    raw_image = await image.read()
+    if not raw_image or len(raw_image) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="حجم الصورة فارغ أو يتجاوز 12 ميجابايت.")
+
+    try:
+        import cv2
+        import numpy as np
+        decoded = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if decoded is None:
+            raise ValueError("invalid image")
+        h, w = decoded.shape[:2]
+        factor = min(448 / max(w, h), 1.0)
+        if factor < 1:
+            decoded = cv2.resize(decoded, (max(1, int(w * factor)), max(1, int(h * factor))), interpolation=cv2.INTER_AREA)
+        ok, encoded = cv2.imencode(".jpg", decoded, [int(cv2.IMWRITE_JPEG_QUALITY), 88])
+        if not ok:
+            raise ValueError("image encoding failed")
+        reference_bytes = encoded.tobytes()
+    except (ImportError, ValueError) as exc:
+        logger.warning("Could not prepare reference image for FLUX: %s", type(exc).__name__)
+        raise HTTPException(status_code=415, detail="تعذر تجهيز الصورة المرجعية. استخدم صورة PNG أو JPG أو WEBP واضحة.") from exc
+
+    cache_key = hashlib.sha256(raw_image).hexdigest()
+    async with _IMAGE_DESCRIPTION_LOCK:
+        cached = _IMAGE_DESCRIPTION_CACHE.get(cache_key)
+        if cached and cached[0] > time.monotonic():
+            image_description = cached[1]
+        else:
+            image_data_url = f"data:{content_type};base64,{base64.b64encode(raw_image).decode('ascii')}"
+            vision_result = await cloudflare_run(CF_VISION_MODEL, {
+                "messages": [
+                    {"role": "system", "content": "أنت خبير في تحليل نقوش التطريز. حدد نوع النقشة وموضوعها والعناصر الرئيسية والثانوية، أسلوب الزخرفة، التكوين، التناظر، كثافة التفاصيل، والألوان. اكتب وصفاً فنياً دقيقاً يساعد على ابتكار نقوش جديدة من نفس الفئة والأسلوب، ولا تقترح أشكالاً هندسية عشوائية."},
+                    {"role": "user", "content": [
+                        {"type": "text", "text": "حلل النقشة المرجعية من منظور مصمم تطريز محترف. ما نوعها؟ ما العناصر والزخارف التي تميزها؟ وما الذي يجب الحفاظ عليه في نقشة جديدة مشابهة لها؟"},
+                        {"type": "image_url", "image_url": {"url": image_data_url}},
+                    ]},
+                ],
+                "max_tokens": 850,
+                "temperature": 0.1,
+            })
+            image_description = extract_model_text(vision_result)
+            if not image_description:
+                raise HTTPException(status_code=502, detail="لم يستطع المساعد فهم النقشة المرجعية؛ لم يتم إنشاء بديل عشوائي.")
+            _IMAGE_DESCRIPTION_CACHE[cache_key] = (time.monotonic() + 1800, image_description)
+
+    style_text = (style or "").strip()[:500]
+    user_text = (prompt or "").strip()[:700]
+    generation_prompt = (
+        "Create one original, beautiful, production-inspired embroidery pattern artwork based on the attached reference image. "
+        "IMPORTANT: preserve the same subject category, motif family, ornamental vocabulary, cultural/artistic character, and level of intricacy as the reference. "
+        "Invent a genuinely new pattern composition with different arrangement and details, not random polygons, not abstract geometry, and not a copy. "
+        "It must look like a real machine-embroidery design made with visible stitched thread: satin stitch columns, tatami fill regions, fine running-stitch details, clean thread edges, tasteful realistic thread sheen. "
+        "Show the complete design centered, front-facing, isolated on a plain light ivory fabric background, evenly lit, with generous empty margin. "
+        "No garment, no hoop, no hands, no machine, no mockup, no text, no letters, no watermark, no extra objects outside the embroidery. "
+        f"Reference analysis: {image_description}. "
+        f"Variation direction: {style_text}. "
+        f"User direction: {user_text or 'Create a close stylistic alternative while keeping the same kind of embroidery motif.'}."
+    )
+    result = await cloudflare_run_multipart(
+        "@cf/black-forest-labs/flux-2-klein-4b",
+        {"prompt": generation_prompt, "width": "768", "height": "768", "guidance": "4.5"},
+        {"input_image_0": ("khayt-reference.jpg", reference_bytes, "image/jpeg")},
+    )
+    generated_image = result.get("image")
+    if not isinstance(generated_image, str) or len(generated_image) < 1000:
+        logger.warning("FLUX image response did not contain a valid base64 image.")
+        raise HTTPException(status_code=502, detail="لم يرجع نموذج FLUX صورة نقش صالحة؛ لم نعرض نتيجة وهمية.")
+    return {
+        "ok": True,
+        "image_data_url": "data:image/jpeg;base64," + generated_image,
+        "summary": f"نقشة جديدة مستوحاة من: {style_text or 'أسلوب الصورة المرجعية'}",
+        "model": "@cf/black-forest-labs/flux-2-klein-4b",
+    }
+
 
 
 @app.post("/api/ai/design")
