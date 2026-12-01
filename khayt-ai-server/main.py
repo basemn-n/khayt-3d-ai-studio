@@ -905,14 +905,46 @@ async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, d
             "target": target,
             "max_objects": 30,
         })
-        candidates = detection.get("objects") if isinstance(detection, dict) else None
+        # Workers AI responses can wrap the model payload differently between
+        # inference versions. Locate the detection array without logging image data.
+        def find_detection_list(value: Any, depth: int = 0) -> list[Any] | None:
+            if depth > 4:
+                return None
+            if isinstance(value, str):
+                try:
+                    decoded = json.loads(value)
+                except (TypeError, ValueError):
+                    return None
+                return find_detection_list(decoded, depth + 1)
+            if isinstance(value, dict):
+                for key in ("objects", "detections"):
+                    found = value.get(key)
+                    if isinstance(found, list):
+                        return found
+                for key in ("result", "response", "output", "data"):
+                    if key in value:
+                        found = find_detection_list(value[key], depth + 1)
+                        if found is not None:
+                            return found
+            return None
+
+        candidates = find_detection_list(detection)
+        logger.info(
+            "Embroidery detector response shape: keys=%s objects_type=%s",
+            sorted(detection.keys()) if isinstance(detection, dict) else type(detection).__name__,
+            type(detection.get("objects")).__name__ if isinstance(detection, dict) and "objects" in detection else "missing",
+        )
         if isinstance(candidates, list):
             successful_targets += 1
         for item in candidates or []:
             if not isinstance(item, dict):
                 continue
+            box = item.get("box") if isinstance(item.get("box"), dict) else item
             try:
-                x0, y0, x1, y1 = (float(item[k]) for k in ("x_min", "y_min", "x_max", "y_max"))
+                if all(k in box for k in ("x_min", "y_min", "x_max", "y_max")):
+                    x0, y0, x1, y1 = (float(box[k]) for k in ("x_min", "y_min", "x_max", "y_max"))
+                else:
+                    x0, y0, x1, y1 = (float(box[k]) for k in ("xmin", "ymin", "xmax", "ymax"))
             except (KeyError, TypeError, ValueError):
                 continue
             if not all(math.isfinite(v) for v in (x0, y0, x1, y1)):
