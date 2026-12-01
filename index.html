@@ -1271,11 +1271,15 @@ $('imageFile').addEventListener('change',e=>{
   img.onload=()=>{
    try{
     S.image=img;S.imageVisible=true;
+    // Keep the selected file and explicitly unlock image-processing actions in fallback mode.
+    if(typeof traceImageSource!=='undefined')traceImageSource=file;
     const show=$('showImage');if(show)show.checked=true;
     const empty=$('imageImportEmpty');if(empty)empty.style.display='none';
     const action=$('imageTraceAction');if(action)action.style.display='block';
+    const crop=$('traceCropBtn');if(crop)crop.disabled=false;
+    const trace=$('traceImageBtn');if(trace)trace.disabled=false;
     setStep(1);draw();
-    if(status)status.textContent='تم تحميل الصورة وعرضها ('+(img.naturalWidth||img.width)+' × '+(img.naturalHeight||img.height)+' بكسل).';
+    if(status)status.textContent='تم تحميل الصورة وعرضها ('+(img.naturalWidth||img.width)+' × '+(img.naturalHeight||img.width)+' بكسل). أدوات القص والتتبع أصبحت متاحة.';
     if(typeof persistDraft==='function')persistDraft();
     toast('تم تحميل الصورة إلى مساحة العمل');
    }catch(err){console.error('Fallback image import failed',err);if(status)status.textContent='تم فتح الصورة لكن تعذر عرضها: '+(err.message||err);toast('تعذر عرض الصورة على مساحة العمل')}
