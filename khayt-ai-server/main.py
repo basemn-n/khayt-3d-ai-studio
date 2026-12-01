@@ -862,6 +862,109 @@ async def health() -> dict[str, Any]:
 
 
 
+async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, dict[str, Any]]:
+    """Locate an embroidery motif with Moondream, then isolate its pixels with GrabCut."""
+    try:
+        import cv2
+        import numpy as np
+    except ImportError as exc:
+        raise HTTPException(status_code=503, detail="ميزة اكتشاف النقشة تحتاج مكتبة معالجة الصور.") from exc
+
+    source = cv2.imdecode(np.frombuffer(raw_image, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if source is None:
+        raise HTTPException(status_code=415, detail="تعذر قراءة الصورة. استخدم PNG أو JPG أو WEBP.")
+    source_h, source_w = source.shape[:2]
+    if min(source_w, source_h) < 24:
+        raise HTTPException(status_code=422, detail="الصورة صغيرة جداً لاكتشاف النقشة.")
+
+    # Keep vision inference bounded and deterministic; detection coordinates are normalized.
+    max_side = 1280
+    factor = min(1.0, max_side / max(source_w, source_h))
+    if factor < 1:
+        source = cv2.resize(source, (max(24, int(source_w * factor)), max(24, int(source_h * factor))), interpolation=cv2.INTER_AREA)
+    work_h, work_w = source.shape[:2]
+    ok, encoded = cv2.imencode(".jpg", source, [int(cv2.IMWRITE_JPEG_QUALITY), 92])
+    if not ok:
+        raise HTTPException(status_code=422, detail="تعذر تجهيز الصورة لتحليل النقشة.")
+    image_url = "data:image/jpeg;base64," + base64.b64encode(encoded.tobytes()).decode("ascii")
+
+    detection = await cloudflare_run("@cf/moondream/moondream3.1-9B-A2B", {
+        "task": "detect",
+        "image": image_url,
+        "target": "embroidered motif or decorative embroidery on the clothing",
+        "max_objects": 30,
+    })
+    candidates = detection.get("objects") if isinstance(detection, dict) else None
+    valid = []
+    for item in candidates or []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            x0, y0, x1, y1 = (float(item[k]) for k in ("x_min", "y_min", "x_max", "y_max"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not all(math.isfinite(v) for v in (x0, y0, x1, y1)):
+            continue
+        x0, y0, x1, y1 = max(0.0, min(1.0, x0)), max(0.0, min(1.0, y0)), max(0.0, min(1.0, x1)), max(0.0, min(1.0, y1))
+        area = (x1 - x0) * (y1 - y0)
+        if x1 > x0 and y1 > y0 and 0.0005 <= area <= 0.80:
+            valid.append((area, x0, y0, x1, y1))
+    if not valid:
+        raise HTTPException(status_code=422, detail="لم يتعرف الذكاء الاصطناعي على منطقة تطريز واضحة في الصورة. جرّب صورة أقرب وأوضح للنقشة؛ لم يتم تحويل تفاصيل الثوب عشوائياً.")
+
+    # Use the most prominent embroidery region, with a small safety margin.
+    area, nx0, ny0, nx1, ny1 = max(valid, key=lambda item: item[0])
+    pad_x = max(0.025, (nx1 - nx0) * 0.10)
+    pad_y = max(0.025, (ny1 - ny0) * 0.10)
+    x0 = max(0, int((nx0 - pad_x) * work_w))
+    y0 = max(0, int((ny0 - pad_y) * work_h))
+    x1 = min(work_w, int((nx1 + pad_x) * work_w))
+    y1 = min(work_h, int((ny1 + pad_y) * work_h))
+    roi_w, roi_h = x1 - x0, y1 - y0
+    if roi_w < 16 or roi_h < 16:
+        raise HTTPException(status_code=422, detail="منطقة التطريز المكتشفة صغيرة جداً؛ ارفع صورة أقرب.")
+
+    roi = source[y0:y1, x0:x1].copy()
+    mask = np.full((roi_h, roi_w), cv2.GC_PR_FGD, dtype=np.uint8)
+    # The narrow border around the AI box is definite background for GrabCut.
+    border = max(2, int(min(roi_w, roi_h) * 0.025))
+    mask[:border, :] = cv2.GC_BGD
+    mask[-border:, :] = cv2.GC_BGD
+    mask[:, :border] = cv2.GC_BGD
+    mask[:, -border:] = cv2.GC_BGD
+    bgd_model = np.zeros((1, 65), np.float64)
+    fgd_model = np.zeros((1, 65), np.float64)
+    try:
+        cv2.grabCut(roi, mask, (border, border, max(1, roi_w - 2 * border), max(1, roi_h - 2 * border)), bgd_model, fgd_model, 5, cv2.GC_INIT_WITH_MASK)
+    except cv2.error as exc:
+        logger.warning("Automatic embroidery GrabCut failed: %s", type(exc).__name__)
+        raise HTTPException(status_code=422, detail="تم تحديد مكان النقشة، لكن تعذر فصل خيوطها عن القماش بثقة. استخدم صورة أوضح وقريبة.") from exc
+
+    alpha = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
+    alpha[:border, :] = 0
+    alpha[-border:, :] = 0
+    alpha[:, :border] = 0
+    alpha[:, -border:] = 0
+    foreground_ratio = float(np.count_nonzero(alpha)) / float(max(1, roi_w * roi_h))
+    if foreground_ratio < 0.001 or foreground_ratio > 0.88:
+        raise HTTPException(status_code=422, detail="اكتشف النظام موضعاً محتملاً للنقشة لكن عزلها لم يكن موثوقاً؛ لم يعتمد نتيجة ناقصة.")
+
+    rgba = cv2.cvtColor(roi, cv2.COLOR_BGR2BGRA)
+    rgba[:, :, 3] = cv2.GaussianBlur(alpha, (3, 3), 0.55)
+    success, png = cv2.imencode(".png", rgba)
+    if not success:
+        raise HTTPException(status_code=500, detail="تعذر تجهيز النقشة المعزولة.")
+    meta = {
+        "model": "@cf/moondream/moondream3.1-9B-A2B",
+        "source_width_px": source_w, "source_height_px": source_h,
+        "region": {"x": round(x0 / work_w, 5), "y": round(y0 / work_h, 5), "w": round(roi_w / work_w, 5), "h": round(roi_h / work_h, 5)},
+        "detected_regions": len(valid),
+        "foreground_ratio": round(foreground_ratio, 4),
+        "method": "Moondream object detection + OpenCV GrabCut",
+    }
+    return png.tobytes(), meta
+
+
 def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, prompt: str = "", diagnostic_only: bool = False) -> dict[str, Any]:
     """Turn the uploaded reference into monochrome editable regions and centerline paths."""
     try:
@@ -1656,10 +1759,14 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
         raw_image = await image.read()
         if not raw_image or len(raw_image) > MAX_IMAGE_BYTES:
             raise HTTPException(status_code=413, detail="حجم الصورة فارغ أو يتجاوز 12 ميجابايت.")
-        # Default image handling remains exact line-art tracing. Creative embellishment is
-        # an explicit, separate mode so the trace button can never accidentally redesign artwork.
+        # The trace action first detects the embroidery region automatically, isolates it,
+        # then converts the isolated pixels into editable stitch geometry. No manual crop is required.
         if creative_mode != "embellish":
-            return trace_line_art_image(raw_image, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
+            isolated_png, detection_info = await auto_detect_and_segment_embroidery(raw_image)
+            traced = trace_line_art_image(isolated_png, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
+            traced["auto_detection"] = detection_info
+            traced["summary"] = "اكتُشفت منطقة التطريز تلقائياً وعُزلت عن القماش، ثم حُوّلت إلى مسارات ومساحات قابلة للتحرير. راجع المطابقة قبل الاعتماد."
+            return traced
         image_data_url = f"data:{content_type};base64,{base64.b64encode(raw_image).decode('ascii')}"
         image_cache_key = hashlib.sha256(raw_image).hexdigest()
 
