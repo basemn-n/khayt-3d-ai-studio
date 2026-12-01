@@ -1344,23 +1344,25 @@ function setTraceView(mode){const show=$('showImage'),fade=$('fadeImage');traceV
 window.khaytImportImageFile=(f)=>{
  if(!f)return false;
  const status=$('traceImageStatus'),empty=$('imageImportEmpty');
- if(!/^image\/(png|jpeg|webp)$/i.test(f.type)){
-  if(status)status.textContent='نوع الملف غير مدعوم ('+(f.type||'غير معروف')+'). اختر صورة PNG أو JPG أو WEBP.';
-  toast('نوع الصورة غير مدعوم؛ اختر PNG أو JPG أو WEBP');$('imageFile').value='';return false;
+ const imageType=/^image\/(png|jpeg|webp)$/i.test(f.type);
+ const imageName=/\.(png|jpe?g|webp)$/i.test(f.name||'');
+ // Close the blocking empty-state layer as soon as a file is selected.
+ if(empty)empty.style.display='none';
+ if(!imageType&&!imageName){
+  if(status)status.textContent='الملف المحدد ليس صورة PNG أو JPG أو WEBP ('+(f.type||'نوع غير معروف')+').';
+  if(empty&&S.step===1)empty.style.display='grid';
+  toast('اختر صورة بصيغة PNG أو JPG أو WEBP');$('imageFile').value='';return false;
  }
  const im=new Image(),url=URL.createObjectURL(f);
  if(status)status.textContent='تم اختيار '+f.name+'؛ جارٍ فتح الصورة...';
  im.onload=()=>{
-  // Commit the decoded image to the workspace before any optional UI/reset work.
   S.image=im;S.imageVisible=true;
   $('showImage').checked=true;
   traceImageSource=f;
   if(empty)empty.style.display='none';
-  if(status)status.textContent='تم تحميل الصورة بنجاح ('+(im.naturalWidth||im.width)+' × '+(im.naturalHeight||im.height)+' بكسل).';
   $('imageTraceAction').style.display='block';
   setStep(1);
   try{draw()}catch(renderError){console.error('Image canvas render error',renderError);if(status)status.textContent='تم تحميل الصورة، لكن تعذر رسمها على اللوحة: '+(renderError.message||renderError);toast('الصورة حُمّلت لكن رسمها على اللوحة تعذّر')}
-  // Reset optional crop/segmentation/view state without blocking image display.
   try{
    traceOriginalSource=null;traceOriginalImage=null;traceImageBounds=null;traceViewMode='normal';
    workspaceZoom=1;workspacePanX=0;workspacePanY=0;applyWorkspaceView();
@@ -1370,16 +1372,16 @@ window.khaytImportImageFile=(f)=>{
    window.khaytResetSegmentationSource?.();
    $('traceImageBtn').disabled=false;$('traceCropBtn').disabled=false;
    if(status)status.textContent='تم تحميل الصورة وعرضها على مساحة العمل ('+(im.naturalWidth||im.width)+' × '+(im.naturalHeight||im.height)+' بكسل). اضبط المقاس ثم ابدأ التتبع أو اعزل النقشة.';
-   draw();
-   toast('تم تحميل الصورة المرجعية وعرضها في مساحة العمل');
+   draw();toast('تم تحميل الصورة المرجعية وعرضها في مساحة العمل');
   }catch(optionalError){console.error('Optional image setup error',optionalError);if(status)status.textContent='الصورة محمّلة ومعروضة؛ تعذر تهيئة بعض أدوات القص فقط.'}
   URL.revokeObjectURL(url);
  };
  im.onerror=()=>{
   URL.revokeObjectURL(url);
   console.error('Image decode failed',f.name,f.type,f.size);
-  if(status)status.textContent='فشل فتح الصورة: '+f.name+'. جرّب حفظها بصيغة PNG أو JPG ثم استيرادها.';
-  toast('تعذر فتح ملف الصورة؛ جرّب نسخة PNG أو JPG');
+  if(status)status.textContent='تعذر قراءة الصورة '+f.name+'. جرّب حفظها بصيغة PNG أو JPG ثم استيرادها.';
+  if(empty&&S.step===1&&!S.image)empty.style.display='grid';
+  toast('تعذر فتح الصورة؛ جرّب نسخة PNG أو JPG');
  };
  im.src=url;
  return true;
