@@ -1341,7 +1341,49 @@ $('traceCropApply').onclick=async()=>{
 $('traceResetCropBtn').onclick=()=>{if(!traceOriginalSource||!traceOriginalImage)return;traceImageSource=traceOriginalSource;S.image=traceOriginalImage;traceOriginalSource=null;traceOriginalImage=null;$('traceResetCropBtn').style.display='none';$('traceImageStatus').textContent='تم إلغاء القص والعودة إلى الصورة الأصلية.';draw();toast('تمت استعادة الصورة الأصلية')};
 function setTraceView(mode){const show=$('showImage'),fade=$('fadeImage');traceViewMode=mode==='paths'?'paths':'normal';if(mode==='paths'){if(!traceObjects.length)traceObjects=S.objects.filter(o=>o.traceSource||/^تتبع\s/.test(o.name||''));S.points=[];S.selected=-1;S.view='design'}show.checked=mode!=='paths';fade.checked=mode==='compare';draw();$('traceCompareBtn').classList.toggle('active',mode==='compare');$('tracePathsOnlyBtn').classList.toggle('active',mode==='paths');$('traceSourceBtn').classList.toggle('active',mode==='source');$('traceViewHelp').textContent=mode==='compare'?'الصورة مخففة؛ الخطوط السوداء هي المسارات التي استخرجها البرنامج. راقب أي خطوط أو تفاصيل غير مغطاة.':mode==='paths'?'الصورة مخفية الآن؛ الظاهر هو الرسم المستخرج فقط.':'الصورة المرجعية ظاهرة بوضوح للمقارنة مع المسارات.'} $('traceCompareBtn').onclick=()=>setTraceView('compare');$('tracePathsOnlyBtn').onclick=()=>setTraceView('paths');$('traceSourceBtn').onclick=()=>setTraceView('source');
 
-window.khaytImportImageFile=(f)=>{if(!f)return false;if(!/^image\/(png|jpeg|webp)$/i.test(f.type)){toast('نوع الصورة غير مدعوم؛ اختر PNG أو JPG أو WEBP');$('imageFile').value='';return false}const im=new Image(),url=URL.createObjectURL(f);im.onload=()=>{try{traceOriginalSource=null;traceOriginalImage=null;traceImageBounds=null;traceViewMode='normal';workspaceZoom=1;workspacePanX=0;workspacePanY=0;applyWorkspaceView();$('traceCompareBtn').classList.remove('active');$('tracePathsOnlyBtn').classList.remove('active');$('traceSourceBtn').classList.add('active');$('traceViewHelp').textContent='الصورة المرجعية ظاهرة بوضوح للمقارنة مع المسارات.';$('traceResetCropBtn').style.display='none';S.image=im;S.imageVisible=true;$('showImage').checked=true;traceImageSource=f;window.khaytResetSegmentationSource?.();$('traceImageBtn').disabled=false;$('traceCropBtn').disabled=false;$('imageTraceAction').style.display='block';$('traceImageStatus').textContent=`تم تحميل الصورة بنجاح (${im.naturalWidth||im.width} × ${im.naturalHeight||im.height} بكسل). اضبط المقاس ثم ابدأ التتبع أو اعزل النقشة.`;$('imageImportEmpty').style.display='none';setStep(1);draw();toast('تم تحميل الصورة المرجعية؛ ظهرت في مساحة العمل')}catch(err){console.error('Image import display error',err);$('traceImageStatus').textContent='تم فتح الصورة لكن تعذر تحديث شاشة العرض. أعد المحاولة أو حدّث الصفحة.';toast('تعذر إظهار الصورة على مساحة العمل')}};im.onerror=()=>{URL.revokeObjectURL(url);console.error('Image decode failed',f.name,f.type,f.size);$('traceImageStatus').textContent='تعذر فتح ملف الصورة. جرّب حفظه بصيغة PNG أو JPG ثم استيراده.';toast('تعذر فتح الصورة؛ اختر ملف PNG أو JPG أو WEBP صالحاً')};im.src=url;return true};
+window.khaytImportImageFile=(f)=>{
+ if(!f)return false;
+ const status=$('traceImageStatus'),empty=$('imageImportEmpty');
+ if(!/^image\/(png|jpeg|webp)$/i.test(f.type)){
+  if(status)status.textContent='نوع الملف غير مدعوم ('+(f.type||'غير معروف')+'). اختر صورة PNG أو JPG أو WEBP.';
+  toast('نوع الصورة غير مدعوم؛ اختر PNG أو JPG أو WEBP');$('imageFile').value='';return false;
+ }
+ const im=new Image(),url=URL.createObjectURL(f);
+ if(status)status.textContent='تم اختيار '+f.name+'؛ جارٍ فتح الصورة...';
+ im.onload=()=>{
+  // Commit the decoded image to the workspace before any optional UI/reset work.
+  S.image=im;S.imageVisible=true;
+  $('showImage').checked=true;
+  traceImageSource=f;
+  if(empty)empty.style.display='none';
+  if(status)status.textContent='تم تحميل الصورة بنجاح ('+(im.naturalWidth||im.width)+' × '+(im.naturalHeight||im.height)+' بكسل).';
+  $('imageTraceAction').style.display='block';
+  setStep(1);
+  try{draw()}catch(renderError){console.error('Image canvas render error',renderError);if(status)status.textContent='تم تحميل الصورة، لكن تعذر رسمها على اللوحة: '+(renderError.message||renderError);toast('الصورة حُمّلت لكن رسمها على اللوحة تعذّر')}
+  // Reset optional crop/segmentation/view state without blocking image display.
+  try{
+   traceOriginalSource=null;traceOriginalImage=null;traceImageBounds=null;traceViewMode='normal';
+   workspaceZoom=1;workspacePanX=0;workspacePanY=0;applyWorkspaceView();
+   $('traceCompareBtn').classList.remove('active');$('tracePathsOnlyBtn').classList.remove('active');$('traceSourceBtn').classList.add('active');
+   $('traceViewHelp').textContent='الصورة المرجعية ظاهرة بوضوح للمقارنة مع المسارات.';
+   $('traceResetCropBtn').style.display='none';
+   window.khaytResetSegmentationSource?.();
+   $('traceImageBtn').disabled=false;$('traceCropBtn').disabled=false;
+   if(status)status.textContent='تم تحميل الصورة وعرضها على مساحة العمل ('+(im.naturalWidth||im.width)+' × '+(im.naturalHeight||im.height)+' بكسل). اضبط المقاس ثم ابدأ التتبع أو اعزل النقشة.';
+   draw();
+   toast('تم تحميل الصورة المرجعية وعرضها في مساحة العمل');
+  }catch(optionalError){console.error('Optional image setup error',optionalError);if(status)status.textContent='الصورة محمّلة ومعروضة؛ تعذر تهيئة بعض أدوات القص فقط.'}
+  URL.revokeObjectURL(url);
+ };
+ im.onerror=()=>{
+  URL.revokeObjectURL(url);
+  console.error('Image decode failed',f.name,f.type,f.size);
+  if(status)status.textContent='فشل فتح الصورة: '+f.name+'. جرّب حفظها بصيغة PNG أو JPG ثم استيرادها.';
+  toast('تعذر فتح ملف الصورة؛ جرّب نسخة PNG أو JPG');
+ };
+ im.src=url;
+ return true;
+};
 $('imageFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f){$('traceImageStatus').textContent='لم يتم اختيار ملف صورة.';return}window.khaytImportImageFile(f)};
 $('removeImage').onclick=()=>{S.image=null;traceImageSource=null;traceOriginalSource=null;traceOriginalImage=null;traceImageBounds=null;$('traceImageBtn').disabled=true;$('traceCropBtn').disabled=true;$('traceResetCropBtn').style.display='none';$('imageTraceAction').style.display='none';$('traceImageStatus').textContent='ارفع صورة النقش أولاً.';$('imageImportEmpty').style.display=S.step===1?'grid':'none';draw()};$('showImage').onchange=draw;$('fadeImage').onchange=draw;
 $('dimensionUnit').addEventListener('change',()=>changeDimensionUnit($('dimensionUnit').value));refreshDimensionLabels();
