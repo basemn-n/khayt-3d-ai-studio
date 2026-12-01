@@ -888,32 +888,50 @@ async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, d
         raise HTTPException(status_code=422, detail="تعذر تجهيز الصورة لتحليل النقشة.")
     image_url = "data:image/jpeg;base64," + base64.b64encode(encoded.tobytes()).decode("ascii")
 
-    detection = await cloudflare_run("@cf/moondream/moondream3.1-9B-A2B", {
-        "task": "detect",
-        "image": image_url,
-        "target": "embroidered motif or decorative embroidery on the clothing",
-        "max_objects": 30,
-    })
-    candidates = detection.get("objects") if isinstance(detection, dict) else None
+    # Embroidery is often a collection of small flowers, beads and scrolling stems,
+    # not one generic object. Ask the detector for several visual descriptions and
+    # combine every valid region instead of trusting one broad object label.
+    detection_targets = (
+        "floral embroidery with flowers and leaves stitched on the garment",
+        "decorative beadwork, sequins and rhinestones attached to the clothing",
+        "ornamental embroidered pattern and curling decorative stems on the fabric",
+    )
     valid = []
-    for item in candidates or []:
-        if not isinstance(item, dict):
-            continue
-        try:
-            x0, y0, x1, y1 = (float(item[k]) for k in ("x_min", "y_min", "x_max", "y_max"))
-        except (KeyError, TypeError, ValueError):
-            continue
-        if not all(math.isfinite(v) for v in (x0, y0, x1, y1)):
-            continue
-        x0, y0, x1, y1 = max(0.0, min(1.0, x0)), max(0.0, min(1.0, y0)), max(0.0, min(1.0, x1)), max(0.0, min(1.0, y1))
-        area = (x1 - x0) * (y1 - y0)
-        if x1 > x0 and y1 > y0 and 0.0005 <= area <= 0.80:
-            valid.append((area, x0, y0, x1, y1))
+    successful_targets = 0
+    for target in detection_targets:
+        detection = await cloudflare_run("@cf/moondream/moondream3.1-9B-A2B", {
+            "task": "detect",
+            "image": image_url,
+            "target": target,
+            "max_objects": 30,
+        })
+        candidates = detection.get("objects") if isinstance(detection, dict) else None
+        if isinstance(candidates, list):
+            successful_targets += 1
+        for item in candidates or []:
+            if not isinstance(item, dict):
+                continue
+            try:
+                x0, y0, x1, y1 = (float(item[k]) for k in ("x_min", "y_min", "x_max", "y_max"))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not all(math.isfinite(v) for v in (x0, y0, x1, y1)):
+                continue
+            x0, y0, x1, y1 = max(0.0, min(1.0, x0)), max(0.0, min(1.0, y0)), max(0.0, min(1.0, x1)), max(0.0, min(1.0, y1))
+            area = (x1 - x0) * (y1 - y0)
+            if x1 > x0 and y1 > y0 and 0.00015 <= area <= 0.80:
+                valid.append((area, x0, y0, x1, y1))
     if not valid:
-        raise HTTPException(status_code=422, detail="لم يتعرف الذكاء الاصطناعي على منطقة تطريز واضحة في الصورة. جرّب صورة أقرب وأوضح للنقشة؛ لم يتم تحويل تفاصيل الثوب عشوائياً.")
+        logger.info("Embroidery detection found no boxes across %s targeted prompts.", successful_targets)
+        raise HTTPException(status_code=422, detail="لم يتمكن نموذج الرؤية من تحديد زخارف التطريز في هذه المحاولة. لم يتم تعديل الصورة أو التصميم؛ يمكن إعادة المحاولة دون قصّ يدوي.")
 
-    # Use the most prominent embroidery region, with a small safety margin.
-    area, nx0, ny0, nx1, ny1 = max(valid, key=lambda item: item[0])
+    # Merge detections into one overall embroidery region so separated flowers,
+    # leaves and connecting stems are not discarded by a largest-box-only choice.
+    nx0 = min(item[1] for item in valid)
+    ny0 = min(item[2] for item in valid)
+    nx1 = max(item[3] for item in valid)
+    ny1 = max(item[4] for item in valid)
+    logger.info("Embroidery detection: %s boxes from %s targeted prompts.", len(valid), successful_targets)
     pad_x = max(0.025, (nx1 - nx0) * 0.10)
     pad_y = max(0.025, (ny1 - ny0) * 0.10)
     x0 = max(0, int((nx0 - pad_x) * work_w))
