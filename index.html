@@ -1255,6 +1255,35 @@ document.querySelectorAll('.step').forEach(b=>b.onclick=()=>setStep(Number(b.dat
 $('threadColors').addEventListener('click',e=>{let b=e.target.closest('[data-color]');if(!b)return;if(activeObj())remember();S.thread=b.dataset.color;document.querySelectorAll('.swatch').forEach(x=>x.classList.toggle('active',x===b));if(activeObj()){activeObj().color=S.thread;draw();persistDraft()}});
 let selectedColorEditPending=false;function applySelectedObjectColor(color){let o=activeObj();if(!o||!/^#[0-9a-fA-F]{6}$/.test(color))return;if(!selectedColorEditPending){remember();selectedColorEditPending=true}o.color=color.toLowerCase();$('selectedObjectColorHex').value=o.color;renderObjectList();draw();persistDraft()}$('selectedObjectColor').addEventListener('input',e=>applySelectedObjectColor(e.target.value));$('selectedObjectColor').addEventListener('change',()=>{selectedColorEditPending=false});$('selectedColorPalette').addEventListener('click',e=>{let b=e.target.closest('[data-selected-color]');if(!b)return;$('selectedObjectColor').value=b.dataset.selectedColor;applySelectedObjectColor(b.dataset.selectedColor);selectedColorEditPending=false});
 const openImagePicker=()=>{const picker=$('imageFile');picker.value='';picker.click()};$('importImage').onclick=openImagePicker;$('imageImportMain').onclick=openImagePicker;
+// Register the file-change listener before optional workspace modules initialize.
+// This prevents a later initialization error from leaving the picker without an import handler.
+$('imageFile').addEventListener('change',e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ const status=$('traceImageStatus');
+ if(status)status.textContent='تم اختيار '+file.name+'؛ جارٍ تحميل الصورة إلى مساحة العمل...';
+ if(typeof window.khaytImportImageFile==='function'){window.khaytImportImageFile(file);return}
+ // Minimal independent fallback: keep image import functional even if a later module fails to initialize.
+ const reader=new FileReader();
+ reader.onerror=()=>{if(status)status.textContent='تعذرت قراءة الملف من الجهاز. جرّب صورة PNG أو JPG أخرى.';toast('تعذرت قراءة ملف الصورة')};
+ reader.onload=()=>{
+  const img=new Image();
+  img.onerror=()=>{if(status)status.textContent='الملف المحدد ليس صورة قابلة للعرض. جرّب حفظه بصيغة PNG أو JPG.';toast('تعذر فتح الصورة')};
+  img.onload=()=>{
+   try{
+    S.image=img;S.imageVisible=true;
+    const show=$('showImage');if(show)show.checked=true;
+    const empty=$('imageImportEmpty');if(empty)empty.style.display='none';
+    const action=$('imageTraceAction');if(action)action.style.display='block';
+    setStep(1);draw();
+    if(status)status.textContent='تم تحميل الصورة وعرضها ('+(img.naturalWidth||img.width)+' × '+(img.naturalHeight||img.height)+' بكسل).';
+    if(typeof persistDraft==='function')persistDraft();
+    toast('تم تحميل الصورة إلى مساحة العمل');
+   }catch(err){console.error('Fallback image import failed',err);if(status)status.textContent='تم فتح الصورة لكن تعذر عرضها: '+(err.message||err);toast('تعذر عرض الصورة على مساحة العمل')}
+  };
+  img.src=reader.result;
+ };
+ reader.readAsDataURL(file);
+});
 let traceImageBusy=false,traceImageSource=null,traceImageBounds=null,traceObjects=[],traceViewMode='compare';
 function traceNormalizedBounds(objects){
  const points=[];
@@ -1386,7 +1415,7 @@ window.khaytImportImageFile=(f)=>{
  im.src=url;
  return true;
 };
-$('imageFile').onchange=e=>{const f=e.target.files&&e.target.files[0];if(!f){$('traceImageStatus').textContent='لم يتم اختيار ملف صورة.';return}window.khaytImportImageFile(f)};
+// File change is registered above, before optional modules can interrupt initialization.
 $('removeImage').onclick=()=>{S.image=null;traceImageSource=null;traceOriginalSource=null;traceOriginalImage=null;traceImageBounds=null;$('traceImageBtn').disabled=true;$('traceCropBtn').disabled=true;$('traceResetCropBtn').style.display='none';$('imageTraceAction').style.display='none';$('traceImageStatus').textContent='ارفع صورة النقش أولاً.';$('imageImportEmpty').style.display=S.step===1?'grid':'none';draw()};$('showImage').onchange=draw;$('fadeImage').onchange=draw;
 $('dimensionUnit').addEventListener('change',()=>changeDimensionUnit($('dimensionUnit').value));refreshDimensionLabels();
 ['fabricW','fabricH','fabricColor'].forEach(id=>$(id).addEventListener('input',()=>{if(id==='fabricColor')S.fabric=$(id).value;$('fabricSize').textContent=`${readNum('fabricW',300)} × ${readNum('fabricH',300)} مم`;draw();persistDraft()}));
