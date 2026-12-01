@@ -2065,7 +2065,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
 /* UI recovery: keep the AI designer and main embroidery board reachable
    even if an earlier optional UI initializer fails. */
 (()=>{
- const byId=id=>document.getElementById(id);
+ const byId=id=>document.getElementById(id), $=byId;
  const modal=byId('aiModal'), launch=byId('openAI'), close=byId('closeAI');
  const board=byId('board'), layoutBoard=byId('layoutBoard');
  if(launch&&modal){
