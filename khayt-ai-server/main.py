@@ -1912,11 +1912,52 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
         # The trace action first detects the embroidery region automatically, isolates it,
         # then converts the isolated pixels into editable stitch geometry. No manual crop is required.
         if creative_mode != "embellish":
-            isolated_png, detection_info = await auto_detect_and_segment_embroidery(raw_image)
-            traced = trace_line_art_image(isolated_png, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
-            traced["auto_detection"] = detection_info
-            traced["summary"] = "اكتُشفت منطقة التطريز تلقائياً وعُزلت عن القماش، ثم حُوّلت إلى مسارات ومساحات قابلة للتحرير. راجع المطابقة قبل الاعتماد."
-            return traced
+            try:
+                isolated_png, detection_info = await auto_detect_and_segment_embroidery(raw_image)
+                traced = trace_line_art_image(isolated_png, width_mm, height_mm, prompt, diagnostic_only=diagnostic_only)
+                traced["auto_detection"] = detection_info
+                traced["summary"] = "اكتُشفت منطقة التطريز تلقائياً وعُزلت عن القماش، ثم حُوّلت إلى مسارات ومساحات قابلة للتحرير. راجع المطابقة قبل الاعتماد."
+                return traced
+            except HTTPException as detection_error:
+                # Vision providers can return HTTP 200 with an empty or unusable
+                # detection payload. Never make AI localization a hard dependency:
+                # run Khayt's local multi-threshold contour + skeleton digitizer
+                # against the original, full-resolution image as an automatic fallback.
+                logger.warning(
+                    "AI embroidery localization unavailable (%s); switching to full-image OpenCV digitizing.",
+                    str(detection_error.detail)[:400],
+                )
+                try:
+                    traced = trace_line_art_image(
+                        raw_image, width_mm, height_mm, prompt,
+                        diagnostic_only=diagnostic_only,
+                    )
+                except HTTPException as local_error:
+                    logger.warning(
+                        "Full-image OpenCV fallback could not produce valid stitch geometry: %s",
+                        str(local_error.detail)[:500],
+                    )
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            "تعذر تحديد حدود النقشة بنموذج الرؤية، وشُغّل بديل الاستخراج المحلي على الصورة كاملة "
+                            "لكنه لم ينتج مسارات تطريز صالحة. الصورة الأصلية والتصميم الحالي لم يتغيرا. "
+                            + str(local_error.detail)
+                        ),
+                    ) from local_error
+                traced["auto_detection"] = {
+                    "method": "Khayt OpenCV full-image fallback",
+                    "model": None,
+                    "detector_fallback": True,
+                    "source_width_px": traced.get("trace_info", {}).get("source_width_px"),
+                    "source_height_px": traced.get("trace_info", {}).get("source_height_px"),
+                    "note": "تعذر تحديد صندوق النقشة من نموذج الرؤية؛ استُخدم الاستخراج المحلي للصورة كاملة دون قص يدوي.",
+                }
+                traced["summary"] = (
+                    "تعذر على نموذج الرؤية إرجاع حدود موثوقة؛ لذلك استُخدم بديل خيط المحلي لتحليل الصورة كاملة "
+                    "واستخراج المساحات والخطوط إلى مسارات قابلة للتحرير. راجع النتيجة فوق الصورة الأصلية قبل اعتماد الغرز."
+                )
+                return traced
         image_data_url = f"data:{content_type};base64,{base64.b64encode(raw_image).decode('ascii')}"
         image_cache_key = hashlib.sha256(raw_image).hexdigest()
 
