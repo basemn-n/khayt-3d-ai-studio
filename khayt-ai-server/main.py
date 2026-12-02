@@ -1007,7 +1007,24 @@ async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, d
             if isinstance(box, list) and len(box) == 4:
                 x0, y0, x1, y1 = (float(v) for v in box)
             elif isinstance(box, dict):
-                x0, y0, x1, y1 = (float(box[k]) for k in ("x_min", "y_min", "x_max", "y_max"))
+                # Accept common normalized box conventions from vision/chat models.
+                key_sets = (
+                    ("x_min", "y_min", "x_max", "y_max"),
+                    ("xmin", "ymin", "xmax", "ymax"),
+                    ("left", "top", "right", "bottom"),
+                    ("x1", "y1", "x2", "y2"),
+                )
+                coords = next(
+                    ([box[k] for k in keys] for keys in key_sets if all(k in box for k in keys)),
+                    None,
+                )
+                if coords is not None:
+                    x0, y0, x1, y1 = (float(v) for v in coords)
+                elif all(k in box for k in ("x", "y", "width", "height")):
+                    x0, y0 = float(box["x"]), float(box["y"])
+                    x1, y1 = x0 + float(box["width"]), y0 + float(box["height"])
+                else:
+                    raise ValueError("unsupported bounding-box keys: " + ",".join(map(str, box.keys())))
             else:
                 raise ValueError("vision model did not return a bounding rectangle")
             if all(math.isfinite(v) for v in (x0, y0, x1, y1)):
@@ -1017,7 +1034,13 @@ async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, d
                     valid.append((area, x0, y0, x1, y1))
                     logger.info("Embroidery region localized by fallback vision model %s.", CF_VISION_MODEL)
         except Exception as exc:
-            logger.warning("Fallback vision localization failed: %s", type(exc).__name__)
+            logger.warning(
+                "Fallback vision localization failed: %s: %s; response_keys=%s; parsed_text=%s",
+                type(exc).__name__,
+                str(exc)[:500],
+                sorted(vision_result.keys()) if isinstance(vision_result, dict) else type(vision_result).__name__,
+                (vision_text[:1000] if isinstance(vision_text, str) else repr(vision_text)[:1000]),
+            )
 
     if not valid:
         logger.warning("Embroidery detection failed: Moondream returned no boxes and fallback vision localization found no valid box.")
