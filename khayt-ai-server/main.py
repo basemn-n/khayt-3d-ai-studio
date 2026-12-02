@@ -970,9 +970,58 @@ async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, d
             area = (x1 - x0) * (y1 - y0)
             if x1 > x0 and y1 > y0 and 0.00015 <= area <= 0.80:
                 valid.append((area, x0, y0, x1, y1))
+    # Moondream's Workers AI endpoint can return HTTP 200 with an empty result
+    # for detect requests. In that case, use the already-configured vision model
+    # as a single-box locator; this avoids treating an empty provider response as
+    # evidence that the uploaded image contains no embroidery.
     if not valid:
-        logger.info("Embroidery detection found no boxes across %s targeted prompts.", successful_targets)
-        raise HTTPException(status_code=422, detail="لم يتمكن نموذج الرؤية من تحديد زخارف التطريز في هذه المحاولة. لم يتم تعديل الصورة أو التصميم؛ يمكن إعادة المحاولة دون قصّ يدوي.")
+        try:
+            vision_result = await cloudflare_run(CF_VISION_MODEL, {
+                "messages": [
+                    {
+                        "role": "system",
+                        "content": (
+                            "You are a computer-vision localization system. Return ONLY one valid JSON object, "
+                            "no markdown. Find the complete visible embroidery/beadwork motif on the garment, "
+                            "including its flowers, leaves, stems and attached decorative details. Exclude as much "
+                            "plain garment fabric as possible. Coordinates must be normalized from 0 to 1, with "
+                            "origin at the top-left. If a motif is visible, return "
+                            '{"x_min":0.0,"y_min":0.0,"x_max":1.0,"y_max":1.0}. '
+                            "Do not return an empty object."
+                        ),
+                    },
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "Locate the full embroidery motif in this image. Give its tight outer bounding rectangle as normalized JSON coordinates."},
+                            {"type": "image_url", "image_url": {"url": image_url}},
+                        ],
+                    },
+                ],
+                "max_tokens": 180,
+                "temperature": 0.0,
+            })
+            vision_text = extract_model_text(vision_result)
+            vision_box = parse_model_json(vision_text) or {}
+            box = vision_box.get("box") if isinstance(vision_box.get("box"), dict) else vision_box.get("bbox", vision_box)
+            if isinstance(box, list) and len(box) == 4:
+                x0, y0, x1, y1 = (float(v) for v in box)
+            elif isinstance(box, dict):
+                x0, y0, x1, y1 = (float(box[k]) for k in ("x_min", "y_min", "x_max", "y_max"))
+            else:
+                raise ValueError("vision model did not return a bounding rectangle")
+            if all(math.isfinite(v) for v in (x0, y0, x1, y1)):
+                x0, y0, x1, y1 = max(0.0, min(1.0, x0)), max(0.0, min(1.0, y0)), max(0.0, min(1.0, x1)), max(0.0, min(1.0, y1))
+                area = (x1 - x0) * (y1 - y0)
+                if x1 > x0 and y1 > y0 and 0.00015 <= area <= 0.80:
+                    valid.append((area, x0, y0, x1, y1))
+                    logger.info("Embroidery region localized by fallback vision model %s.", CF_VISION_MODEL)
+        except Exception as exc:
+            logger.warning("Fallback vision localization failed: %s", type(exc).__name__)
+
+    if not valid:
+        logger.warning("Embroidery detection failed: Moondream returned no boxes and fallback vision localization found no valid box.")
+        raise HTTPException(status_code=422, detail="تعذر تحديد حدود النقشة تلقائياً من استجابة نماذج الرؤية؛ لم يتم تعديل الصورة أو التصميم.")
 
     # Merge detections into one overall embroidery region so separated flowers,
     # leaves and connecting stems are not discarded by a largest-box-only choice.
