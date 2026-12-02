@@ -977,27 +977,19 @@ async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, d
     if not valid:
         try:
             vision_result = await cloudflare_run(CF_VISION_MODEL, {
-                "messages": [
-                    {
-                        "role": "system",
-                        "content": (
-                            "You are a computer-vision localization system. Return ONLY one valid JSON object, "
-                            "no markdown. Find the complete visible embroidery/beadwork motif on the garment, "
-                            "including its flowers, leaves, stems and attached decorative details. Exclude as much "
-                            "plain garment fabric as possible. Coordinates must be normalized from 0 to 1, with "
-                            "origin at the top-left. If a motif is visible, return "
-                            '{"x_min":0.0,"y_min":0.0,"x_max":1.0,"y_max":1.0}. '
-                            "Do not return an empty object."
-                        ),
-                    },
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": "Locate the full embroidery motif in this image. Give its tight outer bounding rectangle as normalized JSON coordinates."},
-                            {"type": "image_url", "image_url": {"url": image_url}},
-                        ],
-                    },
-                ],
+                # Cloudflare's REST model endpoint expects the image in the top-level
+                # "image" field (a data: URI) alongside a text prompt. Sending only
+                # an OpenAI-style image_url message can return HTTP 200 with no text.
+                "prompt": (
+                    "You are a computer-vision localization system. Inspect the attached image. "
+                    "Return ONLY one valid JSON object, no markdown. Find the complete visible "
+                    "embroidery/beadwork motif on the garment, including flowers, leaves, stems "
+                    "and attached decorative details. Exclude as much plain garment fabric as possible. "
+                    "Coordinates must be normalized from 0 to 1, origin at the top-left. "
+                    'Return exactly {"x_min":0.0,"y_min":0.0,"x_max":1.0,"y_max":1.0} '
+                    "with the tight outer rectangle adjusted to the actual motif."
+                ),
+                "image": image_url,
                 "max_tokens": 180,
                 "temperature": 0.0,
             })
