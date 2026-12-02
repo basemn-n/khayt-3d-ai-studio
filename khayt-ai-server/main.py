@@ -1426,7 +1426,7 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                     polygon_fallback = raw_fallback
                 polygon_fallback = sample_path(
                     np.vstack((polygon_fallback, polygon_fallback[0])),
-                    256,
+                    255,
                     5,
                 )[:-1]
                 if len(np.unique(polygon_fallback, axis=0)) < 4:
