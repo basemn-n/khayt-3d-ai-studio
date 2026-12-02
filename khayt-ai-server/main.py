@@ -1419,23 +1419,27 @@ def trace_line_art_image(raw_image: bytes, width_mm: float, height_mm: float, pr
                     max(0.2, min(0.65, perimeter_fallback * 0.0005)),
                     True,
                 ).reshape((-1, 2))
-                if len(polygon_fallback) < 3:
+                # A fallback contour is emitted as an ordinary RUN path.
+                # The geometry validator intentionally forbids closed RUN objects;
+                # close the visible outline by repeating its first point instead.
+                if len(polygon_fallback) < 4:
                     polygon_fallback = raw_fallback
                 polygon_fallback = sample_path(
                     np.vstack((polygon_fallback, polygon_fallback[0])),
                     256,
-                    3,
+                    5,
                 )[:-1]
-                if len(np.unique(polygon_fallback, axis=0)) < 3:
+                if len(np.unique(polygon_fallback, axis=0)) < 4:
                     continue
                 fallback_points = [to_point(px, py) for px, py in polygon_fallback]
-                if len({(point["x"], point["y"]) for point in fallback_points}) < 3:
+                if len({(point["x"], point["y"]) for point in fallback_points}) < 4:
                     continue
+                fallback_points.append({**fallback_points[0]})
                 objects.append({
                     "name": f"تفصيل محفوظ بالمسار {len(objects)+1}",
                     "type": "run",
                     "points": fallback_points,
-                    "closed": True,
+                    "closed": False,
                     "color": "#000000",
                     "fill": "run",
                     "spacing": 0.4,
