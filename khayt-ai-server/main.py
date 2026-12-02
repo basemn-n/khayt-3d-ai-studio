@@ -127,6 +127,20 @@ async def cloudflare_run(model: str, payload: dict[str, Any]) -> dict[str, Any]:
         if not data.get("success", True):
             raise HTTPException(status_code=502, detail="أعادت خدمة Cloudflare AI خطأ أثناء معالجة الطلب.")
         result = data.get("result")
+        # Some Workers AI inference responses expose task fields at the envelope
+        # level; do not discard them when the nested result is empty.
+        if isinstance(result, dict) and result:
+            return result
+        if isinstance(data, dict) and any(key in data for key in ("objects", "points", "answer", "caption")):
+            logger.info("Cloudflare AI returned task fields at envelope level: %s", sorted(k for k in data.keys() if k != "result"))
+            return data
+        logger.warning(
+            "Cloudflare AI returned an empty task result: model=%s envelope_keys=%s result_type=%s result_keys=%s",
+            model,
+            sorted(data.keys()) if isinstance(data, dict) else type(data).__name__,
+            type(result).__name__,
+            sorted(result.keys()) if isinstance(result, dict) else [],
+        )
         return result if isinstance(result, dict) else {"response": result}
     except HTTPException:
         raise
