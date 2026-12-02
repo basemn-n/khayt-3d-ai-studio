@@ -993,8 +993,27 @@ async def auto_detect_and_segment_embroidery(raw_image: bytes) -> tuple[bytes, d
                 "max_tokens": 180,
                 "temperature": 0.0,
             })
+            # Cloudflare may return the model's structured localization as a tool call.
+            # extract_model_text intentionally returns text only, so inspect arguments
+            # directly before attempting to parse a textual JSON response.
+            vision_box: dict[str, Any] = {}
+            tool_calls = vision_result.get("tool_calls", []) if isinstance(vision_result, dict) else []
+            if isinstance(tool_calls, list):
+                for tool_call in tool_calls:
+                    if not isinstance(tool_call, dict):
+                        continue
+                    arguments = tool_call.get("arguments")
+                    if isinstance(arguments, dict):
+                        vision_box = arguments
+                        break
+                    if isinstance(arguments, str):
+                        parsed_arguments = parse_model_json(arguments)
+                        if isinstance(parsed_arguments, dict):
+                            vision_box = parsed_arguments
+                            break
             vision_text = extract_model_text(vision_result)
-            vision_box = parse_model_json(vision_text) or {}
+            if not vision_box:
+                vision_box = parse_model_json(vision_text) or {}
             box = vision_box.get("box") if isinstance(vision_box.get("box"), dict) else vision_box.get("bbox", vision_box)
             if isinstance(box, list) and len(box) == 4:
                 x0, y0, x1, y1 = (float(v) for v in box)
