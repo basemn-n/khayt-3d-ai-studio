@@ -283,7 +283,7 @@ def parse_model_json(raw: str) -> dict[str, Any] | None:
 
 def extract_model_text(result: dict[str, Any]) -> str:
     """Extract generated text from Cloudflare's response, including nested gateway envelopes."""
-    preferred = ("response", "text", "output", "generated_text", "content", "choices", "message")
+    preferred = ("response", "text", "output", "generated_text", "content", "choices", "message", "tool_calls", "function", "arguments", "input", "parameters")
 
     def walk(value: Any, depth: int = 0) -> str:
         if depth > 8 or value is None:
