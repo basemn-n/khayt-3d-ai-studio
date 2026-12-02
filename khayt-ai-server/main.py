@@ -135,11 +135,14 @@ async def cloudflare_run(model: str, payload: dict[str, Any]) -> dict[str, Any]:
             logger.info("Cloudflare AI returned task fields at envelope level: %s", sorted(k for k in data.keys() if k != "result"))
             return data
         logger.warning(
-            "Cloudflare AI returned an empty task result: model=%s envelope_keys=%s result_type=%s result_keys=%s",
+            "Cloudflare AI returned an empty task result: model=%s envelope_keys=%s success=%s result_type=%s result_keys=%s errors=%s messages=%s",
             model,
             sorted(data.keys()) if isinstance(data, dict) else type(data).__name__,
+            data.get("success") if isinstance(data, dict) else None,
             type(result).__name__,
             sorted(result.keys()) if isinstance(result, dict) else [],
+            json.dumps(data.get("errors"), ensure_ascii=False)[:1200] if isinstance(data, dict) else None,
+            json.dumps(data.get("messages"), ensure_ascii=False)[:1200] if isinstance(data, dict) else None,
         )
         return result if isinstance(result, dict) else {"response": result}
     except HTTPException:
