@@ -2242,43 +2242,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
   const data=source.toDataURL('image/png'),win=window.open('','_blank');
   if(!win){toast('المتصفح منع نافذة الطباعة؛ اسمح بالنوافذ المنبثقة للموقع ثم أعد المحاولة');return}
   const imgs=Array.from({length:copies},()=>'<img src="'+data+'" alt="Embroidery motif">').join('');
-  win.document.open();win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نقشة تطريز - A4</title><style>@page{size:A4 '+orient+';margin:10mm}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif}.sheet{width:100%;display:grid;grid-template-columns:repeat('+cols+','+w+'mm);grid-auto-rows:'+h+'mm;gap:'+gap+'mm;align-content:start;justify-content:center}.sheet img{display:block;width:'+w+'mm;height:'+h+'mm;object-fit:fill;break-inside:avoid}.note{font-size:8pt;color:#777;text-align:center;margin-bottom:3mm}@media print{.note{display:none}}</style></head><body><div class="note">A4 · المقاس الحقيقي '+w.toFixed(1)+' × '+h.toFixed(1)+' مم · اختر مقياس 100%</div><main class="sheet">'+imgs+'</main><script>window.addEventListener("load",()=>{setTimeout(()=>window.print(),350)});<\/script><script>
-/* Reliable delegated binding for the ten-variant button; keeps the click visible even if the main AI script fails. */
-(function(){
-  const bindVariantButton=function(){
-    const button=document.getElementById('aiGenerateVariants');
-    if(!button||button.dataset.khaytBound==='1')return;
-    button.dataset.khaytBound='1';
-    button.onclick=null;
-    button.addEventListener('click',function(){
-      const status=document.getElementById('aiVariantsStatus');
-      const mainStatus=document.getElementById('aiStatus');
-      if(status)status.textContent='تم الضغط على زر الاقتراحات. جارٍ بدء المعالجة...';
-      if(mainStatus){mainStatus.textContent='استلم البرنامج أمر إنشاء الاقتراحات.';mainStatus.className='ai-status';}
-      try{
-        if(typeof generateTenAIVariants!=='function'){
-          const message='لم يتم تحميل وحدة اقتراح الصور بشكل صحيح. أعد تحميل الصفحة؛ وإذا تكرر الخطأ فالمشكلة في تحميل سكربت المصمم.';
-          if(status)status.textContent=message;
-          if(mainStatus){mainStatus.textContent=message;mainStatus.className='ai-status error';}
-          return;
-        }
-        generateTenAIVariants().catch(function(error){
-          const message='تعذر تشغيل الاقتراحات: '+(error&&error.message?error.message:String(error));
-          if(status)status.textContent=message;
-          if(mainStatus){mainStatus.textContent=message;mainStatus.className='ai-status error';}
-        });
-      }catch(error){
-        const message='حدث خطأ عند الضغط على زر الاقتراحات: '+(error&&error.message?error.message:String(error));
-        if(status)status.textContent=message;
-        if(mainStatus){mainStatus.textContent=message;mainStatus.className='ai-status error';}
-      }
-    });
-  };
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bindVariantButton,{once:true});
-  else bindVariantButton();
-})();
-</script>
-</body></html>');
+  win.document.open();win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نقشة تطريز - A4</title><style>@page{size:A4 '+orient+';margin:10mm}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif}.sheet{width:100%;display:grid;grid-template-columns:repeat('+cols+','+w+'mm);grid-auto-rows:'+h+'mm;gap:'+gap+'mm;align-content:start;justify-content:center}.sheet img{display:block;width:'+w+'mm;height:'+h+'mm;object-fit:fill;break-inside:avoid}.note{font-size:8pt;color:#777;text-align:center;margin-bottom:3mm}@media print{.note{display:none}}</style></head><body><div class="note">A4 · المقاس الحقيقي '+w.toFixed(1)+' × '+h.toFixed(1)+' مم · اختر مقياس 100%</div><main class="sheet">'+imgs+'</main><script>window.addEventListener("load",()=>{setTimeout(()=>window.print(),350)});<\/script></body></html>');
   win.document.close();printClose();
  });
 
@@ -2352,6 +2316,27 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
  $('segmentMotifRestore').onclick=()=>{if(!segmentOriginalSource||!segmentOriginalImage)return;traceImageSource=segmentOriginalSource;S.image=segmentOriginalImage;segmentOriginalSource=null;segmentOriginalImage=null;$('segmentMotifRestore').style.display='none';$('traceImageStatus').textContent='تمت استعادة الصورة السابقة للعزل.';draw();toast('تمت استعادة الصورة الأصلية')};
  $('segmentMotifModal').addEventListener('click',e=>{if(e.target===$('segmentMotifModal'))segmentClose()});
 
+})();
+</script>
+<script>
+/* Bind the variant button after the main page scripts have loaded. */
+(function(){
+ function bind(){
+  const button=document.getElementById('aiGenerateVariants');
+  if(!button||button.dataset.khaytBound==='1')return;
+  button.dataset.khaytBound='1';
+  button.addEventListener('click',function(){
+   const status=document.getElementById('aiVariantsStatus');
+   const main=document.getElementById('aiStatus');
+   if(status)status.textContent='تم الضغط على الزر. جارٍ بدء الاقتراحات...';
+   try{
+    if(typeof generateTenAIVariants!=='function')throw new Error('وحدة اقتراح الصور لم تُحمّل؛ تحقق من تحديث الصفحة.');
+    const result=generateTenAIVariants();
+    if(result&&typeof result.catch==='function')result.catch(function(e){if(status)status.textContent='تعذر التشغيل: '+e.message;if(main)main.textContent='تعذر التشغيل: '+e.message;});
+   }catch(e){if(status)status.textContent='تعذر التشغيل: '+e.message;if(main)main.textContent='تعذر التشغيل: '+e.message;}
+  });
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
 })();
 </script>
 
