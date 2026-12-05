@@ -1794,9 +1794,9 @@ async def create_embroidery_image_variant(
             image_data_url = f"data:{content_type};base64,{base64.b64encode(raw_image).decode('ascii')}"
             vision_result = await cloudflare_run(CF_VISION_MODEL, {
                 "messages": [
-                    {"role": "system", "content": "أنت خبير في تحليل نقوش التطريز. حدد نوع النقشة وموضوعها والعناصر الرئيسية والثانوية، أسلوب الزخرفة، التكوين، التناظر، كثافة التفاصيل، والألوان. اكتب وصفاً فنياً دقيقاً يساعد على ابتكار نقوش جديدة من نفس الفئة والأسلوب، ولا تقترح أشكالاً هندسية عشوائية."},
+                    {"role": "system", "content": "أنت مصمم أزياء وتطريز متخصص في العبايات والبوالط النسائية. الصورة قد تكون رسماً خطياً لقطعة ملابس كاملة؛ تجاهل حدود الجسم وخطوط الخياطة والسحاب والقصّات، وركّز حصراً على الزخرفة المطرزة الظاهرة. استخرج مفردات النقش: هل هي شرائط ملتفة متداخلة، ضفائر، دانتيل نصف دائري متكرر، ورود وأوراق، أو مزيج منها؟ صف اتجاهها ومكانها وتناظرها وتكرارها وسماكتها، ولا تخترع زخارف هندسية لا علاقة لها بالمرجع."},
                     {"role": "user", "content": [
-                        {"type": "text", "text": "حلل النقشة المرجعية من منظور مصمم تطريز محترف. ما نوعها؟ ما العناصر والزخارف التي تميزها؟ وما الذي يجب الحفاظ عليه في نقشة جديدة مشابهة لها؟"},
+                        {"type": "text", "text": "حلل التطريز الظاهر على البالطو فقط. لا تعتبر السحاب أو خطوط القماش أو حدود الأكمام تطريزاً. صف شكل النقش ومكانه وتكراره وتناظره بالتفصيل حتى يمكن ابتكار عشرة بدائل من نفس العائلة الزخرفية."},
                         {"type": "image_url", "image_url": {"url": image_data_url}},
                     ]},
                 ],
@@ -1813,7 +1813,7 @@ async def create_embroidery_image_variant(
     generation_prompt = (
         "Create one original, elegant, genuinely wearable MACHINE-EMBROIDERY motif for women's abayas and women's coats, guided by the attached reference image. "
         "The intended products are refined women's outerwear: abayas, formal coats, bisht-style women's coats, and modest occasion garments. "
-        "IMPORTANT: preserve the reference's motif family, ornamental vocabulary, cultural character and visual richness, while adapting its scale and layout to women's garment decoration. "
+        "IMPORTANT: the reference may show a full garment technical sketch. Ignore and never reproduce garment outlines, zipper teeth, seams, darts, sleeve construction, collar construction or body silhouette. Extract only the visible embroidery language and preserve its motif family, ornamental vocabulary, rhythm, symmetry and visual richness. If the reference shows intertwined wavy ribbons, create new intertwined ribbon variations; if it shows repeated scalloped lace, create new scalloped lace variations. Do not replace either style with unrelated flowers or random geometry. "
         "Design it for practical garment placements such as sleeve cuffs, sleeve ends, shoulder accents, upper chest, collar/lapel edges, front opening/placket borders, pocket edges, or lower hem borders. "
         "Prefer graceful elongated borders, balanced paired motifs, corner ornaments, vertical front-opening panels, and compact sleeve/cuff motifs; make the composition elegant, feminine, refined and coordinated rather than oversized or cartoonish. "
         "Keep stitch areas manufacturable: avoid hair-thin details, tiny isolated specks, huge dense solid blocks, fragile narrow bridges, and excessive micro-detail. Use clear satin columns, sensible tatami fills and fine running-stitch accents with realistic thread texture. "
