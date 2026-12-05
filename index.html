@@ -1553,6 +1553,7 @@ async function generateTenAIVariants(){
   $('aiGenerate').disabled=false;
  }
 }
+window.khaytGenerateTenAIVariants=generateTenAIVariants;
 $('aiConvertVariant').onclick=()=>{
  if(!aiSelectedGeneratedDataUrl){aiMsg('اختر إحدى صور النقشات أولاً.','error');return}
  try{
@@ -2333,8 +2334,8 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
    const main=document.getElementById('aiStatus');
    if(status)status.textContent='تم الضغط على الزر. جارٍ بدء الاقتراحات...';
    try{
-    if(typeof generateTenAIVariants!=='function')throw new Error('وحدة اقتراح الصور لم تُحمّل؛ تحقق من تحديث الصفحة.');
-    const result=generateTenAIVariants();
+    if(typeof window.khaytGenerateTenAIVariants!=='function')throw new Error('لم تكتمل تهيئة وحدة الاقتراح داخل التطبيق؛ أعد فتح المصمم ثم حاول مجدداً.');
+    const result=window.khaytGenerateTenAIVariants();
     if(result&&typeof result.catch==='function')result.catch(function(e){if(status)status.textContent='تعذر التشغيل: '+e.message;if(main)main.textContent='تعذر التشغيل: '+e.message;});
    }catch(e){if(status)status.textContent='تعذر التشغيل: '+e.message;if(main)main.textContent='تعذر التشغيل: '+e.message;}
   });
