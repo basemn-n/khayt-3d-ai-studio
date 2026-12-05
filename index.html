@@ -1481,39 +1481,74 @@ function renderAIVariants(){
 }
 async function generateTenAIVariants(){
  if(aiVariantBusy)return;
- if(!aiImageFile){aiMsg('ارفع صورة النقش أولاً حتى ينشئ المساعد نقشات مشابهة لها.','error');return}
- let health;
- try{health=await aiCheckServer();if(!health.api_key_configured)throw new Error('مفتاح مزوّد الذكاء الاصطناعي غير مضبوط على الخادم.')}
- catch(e){aiMsg('لم تبدأ الاقتراحات: '+e.message,'error');return}
- aiVariantBusy=true;aiVariants=[];aiSelectedVariant=-1;aiSelectedGeneratedDataUrl='';$('aiConvertVariant').disabled=true;$('aiVariantsGrid').innerHTML='';$('aiGenerateVariants').disabled=true;$('aiGenerate').disabled=true;$('aiPreview').classList.remove('show');
- const material=$('aiMaterial')?.value||'black twisted bugle bead embroidery, tightly twisted black beads';const materialColor=$('aiMaterialColor')?.value||'jet black, deep glossy black';const extra=[$('aiExtraTouches').value.trim(),'Material and embellishment: '+material+'. Bead/sequin/crystal color: '+materialColor+'. Keep the selected material and color visually clear, with realistic bead sizes, reflections, spacing and secure wearable placement for abayas and women coats. Do not replace beadwork with random geometric shapes or ordinary thread stitches.'].filter(Boolean).join(' — '),base=$('aiPrompt').value.trim();
- const generated=new Array(AI_VARIANT_STYLES.length);let nextIndex=0,completed=0;
- $('aiVariantsStatus').textContent='يفهم نوع النقشة من الصورة ثم يولّد صور تطريز جديدة مشابهة لها...';
+ // Re-read the actual file input in case the upload event was delayed or the modal was reopened.
+ if(!aiImageFile&&$('aiImage')?.files?.[0])aiImageFile=$('aiImage').files[0];
+ if(!aiImageFile){
+  $('aiVariantsStatus').textContent='لم يتم إرفاق صورة مرجعية بعد. اختر صورة النقشة من زر «اختر صورة» داخل نافذة المصمم أولاً.';
+  aiMsg('لم يبدأ التوليد: لا توجد صورة في خانة صورة المصمم.','error');
+  return;
+ }
+ aiVariantBusy=true;
+ $('aiVariantsStatus').textContent='تم استلام الصورة: '+aiImageFile.name+' — جارٍ الاتصال بخادم الذكاء الاصطناعي...';
+ $('aiGenerateVariants').disabled=true;
+ $('aiGenerateVariants').textContent='جارٍ تجهيز الاقتراحات...';
+ $('aiGenerate').disabled=true;
+ aiVariants=[];aiSelectedVariant=-1;aiSelectedGeneratedDataUrl='';
+ $('aiConvertVariant').disabled=true;$('aiVariantsGrid').innerHTML='';
+ $('aiPreview').classList.remove('show');
  try{
+  let health;
+  try{
+   const check=await fetch(aiBase()+'/health',{headers:{'Accept':'application/json'},cache:'no-store'});
+   health=await aiReadJson(check);
+   if(!health.ok||health.service!=='khayt-ai')throw new Error('عنوان الخادم لا يشير إلى خدمة Khayt AI.');
+   if(!health.api_key_configured)throw new Error('الخادم لا يملك بيانات اعتماد مزوّد الذكاء الاصطناعي.');
+  }catch(e){throw new Error('فشل الاتصال قبل بدء التوليد: '+e.message)}
+  $('aiVariantsStatus').textContent='الخادم متصل. يجري تحليل النقشة المرجعية وتجهيز أول صورة...';
+  const material=$('aiMaterial')?.value||'black twisted bugle bead embroidery, tightly twisted black beads';
+  const materialColor=$('aiMaterialColor')?.value||'jet black, deep glossy black';
+  const extra=[$('aiExtraTouches')?.value?.trim()||'','Material and embellishment: '+material+'. Bead/sequin/crystal color: '+materialColor+'. Keep the selected material and color visually clear, with realistic bead sizes, reflections, spacing and secure wearable placement for abayas and women coats. Do not replace beadwork with random geometric shapes or ordinary thread stitches.'].filter(Boolean).join(' — ');
+  const base=$('aiPrompt')?.value?.trim()||'';
+  const generated=new Array(AI_VARIANT_STYLES.length);let nextIndex=0,completed=0;const failures=[];
   async function worker(){
    while(true){
     const i=nextIndex++;if(i>=AI_VARIANT_STYLES.length)return;
     const style=AI_VARIANT_STYLES[i];
     try{
-     const fd=new FormData();fd.append('style',style.prompt);fd.append('prompt',[base,extra].filter(Boolean).join(' — '));fd.append('image',aiImageFile);
-     const res=await fetch(aiBase()+'/api/ai/image-variant',{method:'POST',body:fd});const data=await aiReadJson(res);
-     if(!data.ok||typeof data.image_data_url!=='string'||!data.image_data_url.startsWith('data:image/'))throw new Error('لم يرجع نموذج الصور صورة صالحة');
+     const fd=new FormData();fd.append('style',style.prompt);fd.append('prompt',[base,extra].filter(Boolean).join(' — '));fd.append('image',aiImageFile,aiImageFile.name||'reference-image.jpg');
+     const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),210000);
+     let data;
+     try{const res=await fetch(aiBase()+'/api/ai/image-variant',{method:'POST',body:fd,signal:controller.signal});data=await aiReadJson(res)}finally{clearTimeout(timeout)}
+     if(!data.ok||typeof data.image_data_url!=='string'||!data.image_data_url.startsWith('data:image/'))throw new Error(data.detail||'لم يرجع الخادم صورة صالحة.');
      generated[i]={index:i,name:style.name,summary:data.summary||style.prompt,imageDataUrl:data.image_data_url};
-    }catch(e){console.warn('AI image variant '+(i+1)+' failed:',e);generated[i]=null}
-    completed++;aiVariants=generated.filter(Boolean);if(aiSelectedVariant<0&&generated[i]){aiSelectedVariant=i;aiSelectedGeneratedDataUrl=generated[i].imageDataUrl;$('aiConvertVariant').disabled=false}$('aiVariantsStatus').textContent='تم إنشاء '+completed+' من 10 صور؛ الصور الجاهزة '+aiVariants.length+'.';renderAIVariants();
+    }catch(e){console.warn('AI image variant '+(i+1)+' failed:',e);failures.push('التصميم '+(i+1)+': '+(e.name==='AbortError'?'انتهت مهلة الاتصال بعد 210 ثانية':e.message));generated[i]=null}
+    completed++;aiVariants=generated.filter(Boolean);
+    if(aiSelectedVariant<0&&generated[i]){aiSelectedVariant=i;aiSelectedGeneratedDataUrl=generated[i].imageDataUrl;$('aiConvertVariant').disabled=false}
+    $('aiVariantsStatus').textContent='تقدم التوليد: '+completed+' من 10؛ الصور الجاهزة: '+aiVariants.length+'.';
+    renderAIVariants();
    }
   }
   await Promise.all(Array.from({length:2},()=>worker()));
   aiVariants=generated.filter(Boolean);renderAIVariants();
   if(aiVariants.length){
-   const firstReady=generated.find(v=>v);aiSelectedVariant=firstReady.index;aiSelectedGeneratedDataUrl=firstReady.imageDataUrl;$('aiConvertVariant').disabled=false;renderAIVariants();
-   $('aiVariantsStatus').textContent='اكتمل إنشاء '+aiVariants.length+' من 10 نقشات مصوّرة. أول نقشة جاهزة محددة تلقائياً؛ يمكنك تحويلها الآن أو اختيار غيرها.';
-   aiMsg('تم إنشاء صور نقشات تطريز فعلية مستوحاة من صورتك. لم نضف أي تصميم إلى المشروع بعد.','ok');
+   const firstReady=generated.find(v=>v);aiSelectedVariant=firstReady.index;aiSelectedGeneratedDataUrl=firstReady.imageDataUrl;
+   $('aiConvertVariant').disabled=false;
+   $('aiVariantsStatus').textContent='تم إنشاء '+aiVariants.length+' من أصل 10 صور. يمكنك اختيار أي صورة وتحويلها إلى مسارات.';
+   aiMsg('ظهرت صور الاقتراحات. اختر النقشة التي تريدها؛ لم نغيّر مشروعك الحالي.','ok');
+   if(failures.length)$('aiVariantsStatus').textContent+=' تعذر إنشاء بعض الصور: '+failures.slice(0,2).join(' — ');
   }else{
-   $('aiVariantsStatus').textContent='لم تُنشأ صور. قد لا يكون نموذج FLUX.2 Klein 4B مفعّلاً في حساب Cloudflare أو انتهت الحصة.';
-   aiMsg('تعذر إنشاء صور النقشات. راجع رسالة الخادم؛ لم نعرض أشكالاً هندسية بديلة.','error');
+   const reason=failures[0]||'لم يرجع نموذج الصور أي نتيجة.';
+   $('aiVariantsStatus').textContent='لم تُنشأ أي صورة. السبب: '+reason;
+   aiMsg('فشل توليد الصور: '+reason,'error');
   }
- }finally{aiVariantBusy=false;$('aiGenerateVariants').disabled=false;$('aiGenerate').disabled=false}
+ }catch(e){
+  $('aiVariantsStatus').textContent='تعذر بدء الاقتراحات: '+e.message;
+  aiMsg('تعذر بدء الاقتراحات: '+e.message,'error');
+ }finally{
+  aiVariantBusy=false;$('aiGenerateVariants').disabled=false;
+  $('aiGenerateVariants').textContent='✦ اقترح 10 تشكيلات من الصورة';
+  $('aiGenerate').disabled=false;
+ }
 }
 $('aiConvertVariant').onclick=()=>{
  if(!aiSelectedGeneratedDataUrl){aiMsg('اختر إحدى صور النقشات أولاً.','error');return}
