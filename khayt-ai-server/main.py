@@ -1922,31 +1922,40 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
                 traced["auto_detection"] = detection_info
                 traced["summary"] = "اكتُشفت منطقة التطريز تلقائياً وعُزلت عن القماش، ثم حُوّلت إلى مسارات ومساحات قابلة للتحرير. راجع المطابقة قبل الاعتماد."
                 return traced
-            except HTTPException as detection_error:
-                # Vision providers can return HTTP 200 with an empty or unusable
-                # detection payload. Never make AI localization a hard dependency:
-                # run Khayt's local multi-threshold contour + skeleton digitizer
-                # against the original, full-resolution image as an automatic fallback.
-                logger.warning(
-                    "AI embroidery localization unavailable (%s); switching to full-image OpenCV digitizing.",
-                    str(detection_error.detail)[:400],
+            except Exception as detection_error:
+                # Vision providers, image decoders and segmentation libraries may
+                # fail with either HTTPException or a lower-level runtime exception.
+                # Always attempt the deterministic local digitizer before failing.
+                detection_detail = (
+                    detection_error.detail
+                    if isinstance(detection_error, HTTPException)
+                    else f"{type(detection_error).__name__}: {detection_error}"
+                )
+                logger.exception(
+                    "AI embroidery localization/segmentation failed; switching to full-image OpenCV digitizing: %s",
+                    str(detection_detail)[:500],
                 )
                 try:
                     traced = trace_line_art_image(
                         raw_image, width_mm, height_mm, prompt,
                         diagnostic_only=diagnostic_only,
                     )
-                except HTTPException as local_error:
-                    logger.warning(
-                        "Full-image OpenCV fallback could not produce valid stitch geometry: %s",
-                        str(local_error.detail)[:500],
+                except Exception as local_error:
+                    local_detail = (
+                        local_error.detail
+                        if isinstance(local_error, HTTPException)
+                        else f"{type(local_error).__name__}: {local_error}"
+                    )
+                    logger.exception(
+                        "Full-image OpenCV fallback failed to produce stitch geometry: %s",
+                        str(local_detail)[:500],
                     )
                     raise HTTPException(
                         status_code=422,
                         detail=(
-                            "تعذر تحديد حدود النقشة بنموذج الرؤية، وشُغّل بديل الاستخراج المحلي على الصورة كاملة "
-                            "لكنه لم ينتج مسارات تطريز صالحة. الصورة الأصلية والتصميم الحالي لم يتغيرا. "
-                            + str(local_error.detail)
+                            "تعذر استخراج مسارات صالحة من الصورة حتى بعد تشغيل البديل المحلي. "
+                            "الصورة الأصلية والتصميم الحالي محفوظان دون تغيير. "
+                            + str(local_detail)[:700]
                         ),
                     ) from local_error
                 traced["auto_detection"] = {
