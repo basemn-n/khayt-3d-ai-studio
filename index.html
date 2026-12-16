@@ -193,35 +193,27 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 
 
 
-/* KHAYT workspace: keep the design stage visible and scroll only its side panel */
+
+/* Restore natural page scrolling: never trap the mouse wheel on desktop */
 @media (min-width:761px){
- html,body{height:100%!important;min-height:0!important;overflow:hidden!important}
- .app{height:100dvh!important;min-height:0!important;grid-template-rows:70px minmax(0,1fr) 30px!important;overflow:hidden!important}
- .top{min-height:70px!important;height:70px!important;flex-wrap:nowrap!important}
- .layout{height:calc(100dvh - 100px)!important;min-height:0!important;overflow:hidden!important;align-items:stretch!important}
- .nav{position:relative!important;top:auto!important;height:100%!important;min-height:0!important}
- .center{height:100%!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
- .stage-head{flex:none!important;margin:12px 2px 10px!important;min-height:64px!important;padding:10px 15px!important}
- .workarea{flex:1 1 auto!important;min-height:0!important;height:0!important;overflow:hidden!important;align-items:stretch!important}
- .canvas-card{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important}
- .canvas-wrap{flex:1 1 auto!important;min-height:0!important;height:0!important;padding:12px!important}
- .canvas-wrap canvas{max-height:100%!important;max-width:100%!important;object-fit:contain!important}
- .props{position:relative!important;top:auto!important;height:100%!important;max-height:none!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important}
- .props.sim-stage{display:flex!important;flex-direction:column!important}
- .props.sim-stage #simProps{order:-2!important}
- .props.sim-stage #objectManager{order:0!important}
- .props.sim-stage #selectedColorProps{order:1!important}
+ html,body{height:auto!important;min-height:100%!important;overflow-x:hidden!important;overflow-y:auto!important}
+ .app{height:auto!important;min-height:100dvh!important;grid-template-rows:auto minmax(0,1fr) auto!important;overflow:visible!important}
+ .top{position:sticky!important;top:0!important;height:auto!important;min-height:70px!important}
+ .layout{height:auto!important;min-height:calc(100dvh - 70px)!important;overflow:visible!important;align-items:stretch!important}
+ .nav{position:sticky!important;top:70px!important;height:calc(100dvh - 70px)!important;align-self:start!important}
+ .center{height:auto!important;min-height:0!important;overflow:visible!important;display:block!important}
+ .stage-head{flex:none!important}
+ .workarea{display:grid!important;flex:none!important;height:auto!important;min-height:0!important;overflow:visible!important;align-items:start!important}
+ .canvas-card{height:auto!important;min-height:650px!important;display:flex!important;flex-direction:column!important}
+ .canvas-wrap{flex:none!important;height:auto!important;min-height:510px!important}
+ .props{position:sticky!important;top:88px!important;height:auto!important;max-height:calc(100dvh - 110px)!important;min-height:0!important;overflow-y:auto!important}
  .canvas-footer{flex:none!important}
 }
 @media (min-width:761px) and (max-width:1150px){
  .top{height:auto!important;min-height:96px!important;flex-wrap:wrap!important}
- .app{grid-template-rows:96px minmax(0,1fr) 30px!important}
- .layout{height:calc(100dvh - 126px)!important}
- .nav{height:100%!important}
-}
-@media (max-width:760px){
- .props.sim-stage{display:flex!important;flex-direction:column!important}
- .props.sim-stage #simProps{order:-2!important}
+ .layout{height:auto!important;min-height:calc(100dvh - 126px)!important}
+ .nav{top:104px!important;height:calc(100dvh - 104px)!important}
+ .props{top:120px!important;max-height:calc(100dvh - 140px)!important}
 }
 
 /* KHAYT STUDIO — professional workspace redesign v2 */
