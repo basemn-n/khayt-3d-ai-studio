@@ -28,15 +28,18 @@ jobs:
         run: python -m py_compile khayt-ai-server/main.py
       - name: Run geometry and DST regression tests
         run: python -m unittest discover -s khayt-ai-server/tests -v
-      - name: Extract and validate browser JavaScript
+      - name: Extract and validate all browser JavaScript
         run: |
           python - <<'PY'
+          import re
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
-          start = html.rfind("<script>")
-          end = html.find("</script>", start)
-          if start < 0 or end < 0:
-              raise SystemExit("Could not locate the application script")
-          Path("/tmp/khayt-inline.js").write_text(html[start + 8:end], encoding="utf-8")
+          scripts = re.findall(r"<script\\b[^>]*>([\\s\\S]*?)</script>", html, re.I)
+          scripts = [script for script in scripts if script.strip()]
+          if not scripts:
+              raise SystemExit("Could not locate inline application scripts")
+          for index, script in enumerate(scripts, 1):
+              Path(f"/tmp/khayt-inline-{index}.js").write_text(script, encoding="utf-8")
+          print(f"Extracted {len(scripts)} inline scripts")
           PY
-          node --check /tmp/khayt-inline.js
+          for file in /tmp/khayt-inline-*.js; do node --check "$file"; done
