@@ -192,6 +192,38 @@ body{background:var(--bg);color:var(--ink);font-family:"Segoe UI",Tahoma,Arial,s
 }
 
 
+
+/* KHAYT workspace: keep the design stage visible and scroll only its side panel */
+@media (min-width:761px){
+ html,body{height:100%!important;min-height:0!important;overflow:hidden!important}
+ .app{height:100dvh!important;min-height:0!important;grid-template-rows:70px minmax(0,1fr) 30px!important;overflow:hidden!important}
+ .top{min-height:70px!important;height:70px!important;flex-wrap:nowrap!important}
+ .layout{height:calc(100dvh - 100px)!important;min-height:0!important;overflow:hidden!important;align-items:stretch!important}
+ .nav{position:relative!important;top:auto!important;height:100%!important;min-height:0!important}
+ .center{height:100%!important;min-height:0!important;overflow:hidden!important;display:flex!important;flex-direction:column!important}
+ .stage-head{flex:none!important;margin:12px 2px 10px!important;min-height:64px!important;padding:10px 15px!important}
+ .workarea{flex:1 1 auto!important;min-height:0!important;height:0!important;overflow:hidden!important;align-items:stretch!important}
+ .canvas-card{height:100%!important;min-height:0!important;display:flex!important;flex-direction:column!important}
+ .canvas-wrap{flex:1 1 auto!important;min-height:0!important;height:0!important;padding:12px!important}
+ .canvas-wrap canvas{max-height:100%!important;max-width:100%!important;object-fit:contain!important}
+ .props{position:relative!important;top:auto!important;height:100%!important;max-height:none!important;min-height:0!important;overflow-y:auto!important;overscroll-behavior:contain!important}
+ .props.sim-stage{display:flex!important;flex-direction:column!important}
+ .props.sim-stage #simProps{order:-2!important}
+ .props.sim-stage #objectManager{order:0!important}
+ .props.sim-stage #selectedColorProps{order:1!important}
+ .canvas-footer{flex:none!important}
+}
+@media (min-width:761px) and (max-width:1150px){
+ .top{height:auto!important;min-height:96px!important;flex-wrap:wrap!important}
+ .app{grid-template-rows:96px minmax(0,1fr) 30px!important}
+ .layout{height:calc(100dvh - 126px)!important}
+ .nav{height:100%!important}
+}
+@media (max-width:760px){
+ .props.sim-stage{display:flex!important;flex-direction:column!important}
+ .props.sim-stage #simProps{order:-2!important}
+}
+
 /* KHAYT STUDIO — professional workspace redesign v2 */
 :root{
  --bg:#eef2f7!important;--paper:#ffffff!important;--ink:#172033!important;
@@ -1193,7 +1225,7 @@ function drawTraceOnlyOverlay(){
  ctx.strokeStyle='#050505';ctx.lineWidth=Math.max(1.8,Math.min(3,scale*0.9));ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
  ctx.restore();
 }
-function setStep(n){S.step=Math.max(0,Math.min(9,n));document.querySelectorAll('.step').forEach((b,i)=>{b.classList.toggle('active',i===S.step);b.classList.toggle('done',i<S.step)});$('stageTitle').textContent=stageInfo[S.step][0];$('stageDesc').textContent=stageInfo[S.step][1];$('prevStep').disabled=S.step===0;$('nextStep').textContent=S.step===8?'إنهاء':S.step===9?'عودة للمراحل':'التالي ←';let groups=['projectProps','imageProps','drawProps','drawProps','drawProps','lineProps','appliqueProps','simProps','exportProps'];['projectProps','imageProps','drawProps','motifProps','satinProps','lineProps','appliqueProps','simProps','exportProps','layoutProps'].forEach(id=>$(id).classList.add('hidden'));if(S.step===0)$('projectProps').classList.remove('hidden');if(S.step===1)$('imageProps').classList.remove('hidden');if([2,3,4].includes(S.step))$('drawProps').classList.remove('hidden');if(S.step===3)$('motifProps').classList.remove('hidden');if(S.step===4)$('satinProps').classList.remove('hidden');if(S.step===5)$('lineProps').classList.remove('hidden');if(S.step===6)$('appliqueProps').classList.remove('hidden');if(S.step===7)$('simProps').classList.remove('hidden');if(S.step===8)$('exportProps').classList.remove('hidden');if(S.step===9)$('layoutProps').classList.remove('hidden');$('imageImportEmpty').style.display=(S.step===1&&!S.image)?'grid':'none';document.querySelectorAll('.canvas-toolbar').forEach(el=>el.style.display=S.step===9?'none':'');$('board').style.display=S.step===9?'none':'block';$('layoutBoard').style.display=S.step===9?'block':'none';$('layoutViewBar').style.display=S.step===9?'flex':'none';$('canvasHint').style.display=S.step===9?'none':'block';$('layoutCanvasHint').style.display=S.step===9?'block':'none';$('propsTitle').textContent=stageInfo[S.step][0];$('canvasHint').textContent=S.step===2?'يسار: نقطة مستقيمة · يمين: نقطة منحنية · Enter: إنهاء':S.step===4?'مدخلات A: حدد أزواج نقاط متقابلة · Enter لإنشاء عمود ساتان':'ارسم على مساحة القماش، ثم عدّل الخصائص من اللوحة اليمنى';$('viewMode').textContent=S.step===7?'محاكاة الغرز':S.step===9?'مخطط القص':'عرض التصميم';if(S.step===7){qa();drawSimulation()}if(S.step===9){const board=$('layoutBoard');board.style.display='block';board.style.visibility='visible';$('layoutShowEmbroidery').textContent=layoutShowEmbroidery?'إخفاء معاينة التطريز':'عرض التطريز الحالي';drawLayoutPlan();updateLayoutSummary();}}
+function setStep(n){S.step=Math.max(0,Math.min(9,n));document.querySelector('.props')?.classList.toggle('sim-stage',S.step===7);document.querySelectorAll('.step').forEach((b,i)=>{b.classList.toggle('active',i===S.step);b.classList.toggle('done',i<S.step)});$('stageTitle').textContent=stageInfo[S.step][0];$('stageDesc').textContent=stageInfo[S.step][1];$('prevStep').disabled=S.step===0;$('nextStep').textContent=S.step===8?'إنهاء':S.step===9?'عودة للمراحل':'التالي ←';let groups=['projectProps','imageProps','drawProps','drawProps','drawProps','lineProps','appliqueProps','simProps','exportProps'];['projectProps','imageProps','drawProps','motifProps','satinProps','lineProps','appliqueProps','simProps','exportProps','layoutProps'].forEach(id=>$(id).classList.add('hidden'));if(S.step===0)$('projectProps').classList.remove('hidden');if(S.step===1)$('imageProps').classList.remove('hidden');if([2,3,4].includes(S.step))$('drawProps').classList.remove('hidden');if(S.step===3)$('motifProps').classList.remove('hidden');if(S.step===4)$('satinProps').classList.remove('hidden');if(S.step===5)$('lineProps').classList.remove('hidden');if(S.step===6)$('appliqueProps').classList.remove('hidden');if(S.step===7)$('simProps').classList.remove('hidden');if(S.step===8)$('exportProps').classList.remove('hidden');if(S.step===9)$('layoutProps').classList.remove('hidden');$('imageImportEmpty').style.display=(S.step===1&&!S.image)?'grid':'none';document.querySelectorAll('.canvas-toolbar').forEach(el=>el.style.display=S.step===9?'none':'');$('board').style.display=S.step===9?'none':'block';$('layoutBoard').style.display=S.step===9?'block':'none';$('layoutViewBar').style.display=S.step===9?'flex':'none';$('canvasHint').style.display=S.step===9?'none':'block';$('layoutCanvasHint').style.display=S.step===9?'block':'none';$('propsTitle').textContent=stageInfo[S.step][0];$('canvasHint').textContent=S.step===2?'يسار: نقطة مستقيمة · يمين: نقطة منحنية · Enter: إنهاء':S.step===4?'مدخلات A: حدد أزواج نقاط متقابلة · Enter لإنشاء عمود ساتان':'ارسم على مساحة القماش، ثم عدّل الخصائص من اللوحة اليمنى';$('viewMode').textContent=S.step===7?'محاكاة الغرز':S.step===9?'مخطط القص':'عرض التصميم';if(S.step===7){qa();drawSimulation()}if(S.step===9){const board=$('layoutBoard');board.style.display='block';board.style.visibility='visible';$('layoutShowEmbroidery').textContent=layoutShowEmbroidery?'إخفاء معاينة التطريز':'عرض التطريز الحالي';drawLayoutPlan();updateLayoutSummary();}}
 function setTool(t){S.tool=t;S.points=[];document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));$('canvasHint').textContent=t==='inputA'?'انقر نقطتين متقابلتين لكل مقطع لتحديد عرض الساتان ثم Enter':t==='inputB'?'ارسم حدوداً مغلقة ثم Enter، وبعدها انقر لتحديد اتجاه الغرز':t==='inputC'?'ارسم الحد الخارجي ثم Enter لإنشاء إطار ساتان':'يسار: نقطة مستقيمة · يمين: نقطة منحنية · Enter: إنهاء';}
 function addObject(pts,tool,closed,curved){if(tool==='inputA'&&pts.length<4){S.points=[];draw();toast('عمود الساتان A يحتاج نقطتين متقابلتين على الأقل في مقطعين؛ أضف 4 نقاط أو أكثر');return}if(pts.length<(closed?3:2)){S.points=[];draw();return}let o={tool,points:pts.map(p=>({...p})),closed,curved,color:S.thread,opts:currentOpts(),stitches:[]};if(tool==='inputA'&&pts.length>=2){o.tool='inputA';o.opts.fill='satin';o.points=pts}if(tool==='inputB'){o.tool='inputB';o.closed=true}if(tool==='inputC'){o.tool='inputC';o.opts.fill='satin'}remember();S.objects.push(o);S.selected=S.objects.length-1;S.points=[];recalc();toast('تم إنشاء الكائن وتحويله إلى غرز')}
 
