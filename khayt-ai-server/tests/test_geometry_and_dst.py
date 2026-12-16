@@ -130,7 +130,7 @@ class DSTExportTests(unittest.TestCase):
                 {"x": 1, "y": 10},
             ],
         )
-        response = asyncio.run(main.export_dst(request))
+        response = asyncio.run(main.export_embroidery(request, 'dst'))
         self.assertEqual(response.media_type, "application/octet-stream")
         self.assertGreaterEqual(len(response.body), 515)
         self.assertEqual(len(response.body) % 3, 2)
@@ -144,7 +144,7 @@ class DSTExportTests(unittest.TestCase):
             stitches=[{"x": 1, "y": 1}, {"x": 30, "y": 1}],
         )
         with self.assertRaises(main.HTTPException):
-            asyncio.run(main.export_dst(request))
+            asyncio.run(main.export_embroidery(request, 'dst'))
 
 
 if __name__ == "__main__":
