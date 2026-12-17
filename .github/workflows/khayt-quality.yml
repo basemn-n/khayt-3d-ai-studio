@@ -43,3 +43,19 @@ jobs:
           print(f"Extracted {len(scripts)} inline scripts")
           PY
           for file in /tmp/khayt-inline-*.js; do node --check "$file"; done
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          ids = re.findall(r'\bid="([^"]+)"', html)
+          duplicates = sorted({item for item in ids if ids.count(item) > 1})
+          if duplicates:
+              raise SystemExit(f"Duplicate HTML IDs: {duplicates}")
+          refs = set(re.findall(r"\$\(['\"]([^'\"]+)['\"]\)", html))
+          missing = sorted(refs - set(ids))
+          if missing:
+              raise SystemExit(f"JavaScript references missing HTML IDs: {missing}")
+          if not re.search(r'<label[^>]*id="aiImageBtn"[^>]*>[\s\S]*<input[^>]*id="aiImage"', html):
+              raise SystemExit("AI image picker must be a clickable label containing its file input")
+          print(f"Validated {len(ids)} unique HTML IDs and {len(refs)} JavaScript element references")
+          PY
