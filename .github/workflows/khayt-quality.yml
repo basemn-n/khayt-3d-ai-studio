@@ -28,6 +28,10 @@ jobs:
         run: python -m py_compile khayt-ai-server/main.py
       - name: Run geometry and DST regression tests
         run: python -m unittest discover -s khayt-ai-server/tests -v
+      - name: Run additional design validation tests
+        run: |
+          cd khayt-ai-server
+          python -m unittest test_validation -v
       - name: Extract and validate all browser JavaScript
         run: |
           python - <<'PY'
