@@ -1513,9 +1513,9 @@ async function runImageTrace(){
   remember();
   const retainedObjects=S.objects.filter(o=>!o.traceSource);
   proposal.forEach((o,i)=>{o.traceSource=true;o.traceRunId='image-trace-current';o.traceIndex=i+1;});
-  traceObjects=proposal.slice();traceImageBounds=data.trace_info||null;traceViewMode='compare';
+  traceObjects=proposal.slice();traceImageBounds=data.trace_info||null;traceViewMode='paths';
   S.objects=[...retainedObjects,...proposal];S.points=[];S.selected=-1;S.view='design';recalc();setStep(2);
-  setTraceView('compare');
+  setTraceView('paths');
   const actual=designBounds(),actualW=actual?actual.maxX-actual.minX:desiredW,actualH=actual?actual.maxY-actual.minY:desiredH;
   const info=data.trace_info||{};
   const lowConfidence=!!data.auto_detection?.detector_fallback||info.source_preserved===false;
