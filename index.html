@@ -1450,13 +1450,17 @@ $('imageFile').addEventListener('change',e=>{
   img.onload=()=>{
    try{
     S.image=img;S.imageVisible=true;
-    // Keep the selected file and explicitly unlock image-processing actions in fallback mode.
+    // Keep the actual File object as the single source for tracing and segmentation.
+    // Without this assignment, the segmentation dialog rejects a successfully imported image.
+    traceImageSource=file;
     window.khaytPendingImageFile=file;
+    traceImageBounds=null;traceObjects=[];
     const show=$('showImage');if(show)show.checked=true;
     const empty=$('imageImportEmpty');if(empty)empty.style.display='none';
     const action=$('imageTraceAction');if(action)action.style.display='block';
     const crop=$('traceCropBtn');if(crop)crop.disabled=false;
     const trace=$('traceImageBtn');if(trace)trace.disabled=false;
+    const segment=$('segmentMotifOpen');if(segment)segment.disabled=false;
     setStep(1);draw();
     if(status)status.textContent='تم تحميل الصورة وعرضها ('+(img.naturalWidth||img.width)+' × '+(img.naturalHeight||img.width)+' بكسل). أدوات القص والتتبع أصبحت متاحة.';
     if(typeof persistDraft==='function')persistDraft();
@@ -2424,7 +2428,42 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
   const data=source.toDataURL('image/png'),win=window.open('','_blank');
   if(!win){toast('المتصفح منع نافذة الطباعة؛ اسمح بالنوافذ المنبثقة للموقع ثم أعد المحاولة');return}
   const imgs=Array.from({length:copies},()=>'<img src="'+data+'" alt="Embroidery motif">').join('');
-  win.document.open();win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نقشة تطريز - A4</title><style>@page{size:A4 '+orient+';margin:10mm}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif}.sheet{width:100%;display:grid;grid-template-columns:repeat('+cols+','+w+'mm);grid-auto-rows:'+h+'mm;gap:'+gap+'mm;align-content:start;justify-content:center}.sheet img{display:block;width:'+w+'mm;height:'+h+'mm;object-fit:fill;break-inside:avoid}.note{font-size:8pt;color:#777;text-align:center;margin-bottom:3mm}@media print{.note{display:none}}</style></head><body><div class="note">A4 · المقاس الحقيقي '+w.toFixed(1)+' × '+h.toFixed(1)+' مم · اختر مقياس 100%</div><main class="sheet">'+imgs+'</main><script>window.addEventListener("load",()=>{setTimeout(()=>window.print(),350)});<\/script></body></html>');
+  win.document.open();win.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>نقشة تطريز - A4</title><style>@page{size:A4 '+orient+';margin:10mm}*{box-sizing:border-box}html,body{margin:0;padding:0;font-family:Arial,sans-serif}.sheet{width:100%;display:grid;grid-template-columns:repeat('+cols+','+w+'mm);grid-auto-rows:'+h+'mm;gap:'+gap+'mm;align-content:start;justify-content:center}.sheet img{display:block;width:'+w+'mm;height:'+h+'mm;object-fit:fill;break-inside:avoid}.note{font-size:8pt;color:#777;text-align:center;margin-bottom:3mm}@media print{.note{display:none}}</style></head><body><div class="note">A4 · المقاس الحقيقي '+w.toFixed(1)+' × '+h.toFixed(1)+' مم · اختر مقياس 100%</div><main class="sheet">'+imgs+'</main><script>window.addEventListener("load",()=>{setTimeout(()=>window.print(),350)});<\/script>
+<style id="khayt-final-workspace-stability">
+/* Stable workstation sizing: keep tools visible and give the drawing the remaining space. */
+html,body{min-height:100%;box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box}
+.app,.layout,.center,.workarea{min-width:0}
+.center,.workarea{min-height:0}
+.canvas-card{display:flex!important;flex-direction:column!important;min-width:0!important;min-height:0!important;height:100%!important;overflow:hidden!important}
+.canvas-wrap{flex:1 1 auto!important;min-width:0!important;min-height:280px!important;overflow:hidden!important}
+.canvas-wrap canvas{display:block;max-width:100%!important;max-height:100%!important;width:auto!important;height:auto!important;object-fit:contain}
+.props{min-width:0!important;min-height:0!important;max-height:100%!important;overflow:auto!important;overscroll-behavior:contain}
+.canvas-card>.kh-tool-palette{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.kh-tool-group,.kh-tool-group-buttons{min-width:0!important}
+#imageTraceAction{max-height:34vh;overflow:auto!important;overscroll-behavior:contain}
+@media(max-width:1050px){
+ .layout{height:auto!important;min-height:calc(100dvh - 83px)!important;overflow:visible!important}
+ .center{overflow:visible!important}
+ .workarea{overflow:visible!important;grid-template-columns:minmax(0,1fr)!important}
+ .canvas-card{height:auto!important;min-height:650px!important;overflow:hidden!important}
+ .canvas-wrap{min-height:380px!important;height:48vh!important}
+ .props{max-height:none!important}
+}
+@media(max-width:720px){
+ html,body{height:auto!important;min-height:100%!important;overflow:auto!important}
+ .app{height:auto!important;min-height:100dvh!important;display:block!important}
+ .layout{display:flex!important;flex-direction:column!important;height:auto!important}
+ .center{overflow:visible!important}
+ .workarea{display:flex!important;flex-direction:column!important;padding:0 8px 12px!important}
+ .canvas-card{width:100%!important;min-height:620px!important}
+ .canvas-wrap{height:44vh!important;min-height:300px!important}
+ .canvas-card>.kh-tool-palette{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .props{display:block!important;width:100%!important}
+}
+</style>
+
+</body></html>');
   win.document.close();printClose();
  });
 
