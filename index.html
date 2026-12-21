@@ -1513,10 +1513,11 @@ async function runImageTrace(){
   setTraceView('compare');
   const actual=designBounds(),actualW=actual?actual.maxX-actual.minX:desiredW,actualH=actual?actual.maxY-actual.minY:desiredH;
   const info=data.trace_info||{};
+  const lowConfidence=!!data.auto_detection?.detector_fallback||info.source_preserved===false;
   const stitchCount=S.stitches.filter(st=>!st.jump).length;
   const jumpCount=S.stitches.filter(st=>st.jump).length;
-  const summary='اكتمل التتبع: '+proposal.length+' كائناً — '+(info.filled_areas??proposal.filter(o=>o.closed).length)+' مساحة تعبئة — '+(info.line_paths??proposal.filter(o=>!o.closed).length)+' مسار خطي — '+stitchCount.toLocaleString('en-US')+' غرزة تقديرية — '+jumpCount.toLocaleString('en-US')+' انتقال/قفزة. المقاس المحسوب: '+actualW.toFixed(2)+' × '+actualH.toFixed(2)+' مم. الخيوط بالأسود؛ راجع المطابقة قبل الاعتماد.';
-  $('traceImageStatus').textContent=summary;toast('تم استخراج النقشة وحساب الغرز؛ راجع المطابقة قبل الاعتماد');return {ok:true,objects:proposal.length,stitches:stitchCount,jumps:jumpCount,width_mm:actualW,height_mm:actualH,summary};
+  const summary=(lowConfidence?'تنبيه: تتبّع احتياطي منخفض الثقة للصورة كاملة؛ قد يتضمن تفاصيل من الملابس والقماش. لا تعتمد النتيجة قبل مراجعة المسارات. ':'')+'اكتمل التتبع: '+proposal.length+' كائناً — '+(info.filled_areas??proposal.filter(o=>o.closed).length)+' مساحة تعبئة — '+(info.line_paths??proposal.filter(o=>!o.closed).length)+' مسار خطي — '+stitchCount.toLocaleString('en-US')+' غرزة تقديرية — '+jumpCount.toLocaleString('en-US')+' انتقال/قفزة. المقاس المحسوب: '+actualW.toFixed(2)+' × '+actualH.toFixed(2)+' مم. الخيوط بالأسود؛ راجع المطابقة قبل الاعتماد.';
+  $('traceImageStatus').textContent=summary;toast(lowConfidence?'اكتمل تتبّع احتياطي؛ يلزم مراجعة المسارات':'تم استخراج النقشة وحساب الغرز؛ راجع المطابقة قبل الاعتماد');return {ok:true,lowConfidence,objects:proposal.length,stitches:stitchCount,jumps:jumpCount,width_mm:actualW,height_mm:actualH,summary};
  }catch(err){const message=err?.message||'خطأ غير معروف';$('traceImageStatus').textContent='تعذر تتبع الصورة: '+message+' — بقيت الصورة الأصلية محفوظة ولم يتغير التصميم الحالي.';toast('فشل تتبع الصورة؛ لم نضف نتيجة ناقصة');return {ok:false,error:message};}
  finally{traceImageBusy=false;$('traceImageBtn').disabled=!(traceImageSource||window.khaytPendingImageFile);$('traceImageBtn').textContent='✳ إعادة اكتشاف النقشة تلقائياً';}
 }
