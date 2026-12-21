@@ -77,12 +77,14 @@ app = FastAPI(
 
 # The studio UI is hosted on a separate Render origin. Always allow it,
 # even when CORS_ORIGINS is customized for ChatGPT/MCP clients.
+studio_origin = "https://khayt-3d-ai-studio.onrender.com"
+# Default to the actual studio origin instead of opening every API route to
+# arbitrary browser origins. Explicit "*" remains available for deliberate deployments.
 configured_origins = [
     item.strip()
-    for item in os.getenv("CORS_ORIGINS", "*").split(",")
+    for item in os.getenv("CORS_ORIGINS", studio_origin).split(",")
     if item.strip()
 ]
-studio_origin = "https://khayt-3d-ai-studio.onrender.com"
 origins = ["*"] if "*" in configured_origins else list(dict.fromkeys(configured_origins + [studio_origin]))
 app.add_middleware(
     CORSMiddleware,
@@ -868,10 +870,21 @@ async def root() -> dict[str, Any]:
 
 @app.get("/health")
 async def health() -> dict[str, Any]:
+    if AI_PROVIDER == "cloudflare":
+        missing_settings = [
+            key for key in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")
+            if not os.getenv(key, "").strip()
+        ]
+        configured = not missing_settings
+    else:
+        missing_settings = ["OPENAI_API_KEY"] if not os.getenv("OPENAI_API_KEY", "").strip() else []
+        configured = not missing_settings
     return {
         "ok": True,
         "service": APP_NAME,
-        "api_key_configured": bool(os.getenv("CLOUDFLARE_API_TOKEN", "").strip()) if AI_PROVIDER == "cloudflare" else bool(os.getenv("OPENAI_API_KEY", "").strip()),
+        "api_key_configured": configured,
+        "provider_configured": configured,
+        "missing_settings": missing_settings,
         "provider": AI_PROVIDER,
         "model": CF_TEXT_MODEL if AI_PROVIDER == "cloudflare" else OPENAI_MODEL,
     }
@@ -1676,7 +1689,9 @@ async def segment_motif_image(
         async def read_hint(upload: UploadFile | None) -> Any:
             if upload is None:
                 return None
-            data = await upload.read()
+            data = await upload.read(MAX_IMAGE_BYTES + 1)
+            if len(data) > MAX_IMAGE_BYTES:
+                raise HTTPException(status_code=413, detail="ملف علامات العزل يتجاوز 12 ميجابايت.")
             if not data:
                 return None
             hint = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
@@ -1962,13 +1977,18 @@ objects مصفوفة من 3 إلى 18 كائناً. كل كائن يحتوي nam
                     "method": "Khayt OpenCV full-image fallback",
                     "model": None,
                     "detector_fallback": True,
+                    "confidence": "low",
+                    "source_preserved": False,
                     "source_width_px": traced.get("trace_info", {}).get("source_width_px"),
                     "source_height_px": traced.get("trace_info", {}).get("source_height_px"),
-                    "note": "تعذر تحديد صندوق النقشة من نموذج الرؤية؛ استُخدم الاستخراج المحلي للصورة كاملة دون قص يدوي.",
+                    "note": "تعذر تحديد حدود النقشة تلقائياً؛ حلّل البديل الصورة كاملة، لذلك قد يحتوي على تفاصيل من القماش أو الملابس ويجب مراجعته قبل اعتماده.",
                 }
+                if isinstance(traced.get("trace_info"), dict):
+                    traced["trace_info"]["source_preserved"] = False
+                    traced["trace_info"]["quality_note"] = "تتبّع احتياطي منخفض الثقة للصورة كاملة؛ لم يثبت عزل النقشة عن القماش."
                 traced["summary"] = (
-                    "تعذر على نموذج الرؤية إرجاع حدود موثوقة؛ لذلك استُخدم بديل خيط المحلي لتحليل الصورة كاملة "
-                    "واستخراج المساحات والخطوط إلى مسارات قابلة للتحرير. راجع النتيجة فوق الصورة الأصلية قبل اعتماد الغرز."
+                    "تنبيه: تعذر تحديد حدود النقشة وعزلها تلقائياً؛ عُرض تتبّع احتياطي للصورة كاملة منخفض الثقة. "
+                    "قد يحتوي على خطوط من الملابس أو القماش، فلا تعتمد الغرز قبل مراجعة المسارات."
                 )
                 return traced
         image_data_url = f"data:{content_type};base64,{base64.b64encode(raw_image).decode('ascii')}"
@@ -2267,6 +2287,10 @@ async def export_embroidery(request: DSTExportRequest, format_name: str) -> Resp
 
     try:
         for item in request.stitches:
+            if item.command not in (None, "color", "trim"):
+                raise HTTPException(status_code=422, detail="أمر سجل الغرزة غير مدعوم؛ استخدم color أو trim أو غرزة عادية.")
+            if item.command in ("color", "trim") and item.jump:
+                raise HTTPException(status_code=422, detail="لا يمكن الجمع بين أمر اللون/القص وعلامة القفز في السجل نفسه.")
             if item.command == "color":
                 if not item.color:
                     raise HTTPException(status_code=422, detail="تغيير اللون يحتاج رمز لون صالحاً.")
