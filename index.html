@@ -2284,8 +2284,6 @@ borderSimCanvas.addEventListener('pointermove',e=>{if(!borderSimDrag||borderSimD
 function borderSimEndDrag(e){if(borderSimDrag&&(!e||borderSimDrag.id===e.pointerId)){borderSimDrag=null;borderSimCanvas.classList.remove('dragging')}}
 borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.addEventListener('pointercancel',borderSimEndDrag);
 
-})();
-
 /* Dedicated stage-8 playback layer. Kept inside the main app scope so it can
    access the real stitch sequence and state. */
 (()=>{
@@ -2377,7 +2375,10 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
  $('showJumps').addEventListener('change',()=>{if(S.step===7)paint()});
  window.addEventListener('resize',()=>{if(S.step===7)paint()});
  if(S.step===7)paint();
+})()
 })();
+
+;
 
 </script>
 
