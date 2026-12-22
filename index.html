@@ -2291,7 +2291,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
  if(!wrap||!board)return;
  const overlay=document.createElement('canvas');
  overlay.id='khaytSimulationOverlay';overlay.width=900;overlay.height=900;
- overlay.style.cssText='position:absolute;display:none;pointer-events:none;z-index:9';
+ overlay.style.cssText='position:absolute;display:none;pointer-events:none;z-index:9;background:transparent!important;box-shadow:none!important;border:0!important;aspect-ratio:auto!important;max-width:none!important;max-height:none!important';
  wrap.appendChild(overlay);
  const g=overlay.getContext('2d');
  let raf=null,last=0,cursor=0,running=false;
@@ -2301,7 +2301,7 @@ borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.a
   if(!a.width||!a.height)return;
   overlay.style.left=(a.left-b.left+wrap.scrollLeft)+'px';
   overlay.style.top=(a.top-b.top+wrap.scrollTop)+'px';
-  overlay.style.width=a.width+'px';overlay.style.height=a.height+'px';
+  overlay.style.setProperty('width',a.width+'px','important');overlay.style.setProperty('height',a.height+'px','important');
  }
  function point(p){
   const W=readNum('fabricW',300),H=readNum('fabricH',300),sc=Math.min(2.4,720/Math.max(W,H));
