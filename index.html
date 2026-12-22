@@ -2285,6 +2285,100 @@ function borderSimEndDrag(e){if(borderSimDrag&&(!e||borderSimDrag.id===e.pointer
 borderSimCanvas.addEventListener('pointerup',borderSimEndDrag);borderSimCanvas.addEventListener('pointercancel',borderSimEndDrag);
 
 })();
+
+/* Dedicated stage-8 playback layer. Kept inside the main app scope so it can
+   access the real stitch sequence and state. */
+(()=>{
+ const wrap=document.querySelector('.canvas-wrap'),board=$('board');
+ if(!wrap||!board)return;
+ const overlay=document.createElement('canvas');
+ overlay.id='khaytSimulationOverlay';overlay.width=900;overlay.height=900;
+ overlay.style.cssText='position:absolute;display:none;pointer-events:none;z-index:9';
+ wrap.appendChild(overlay);
+ const g=overlay.getContext('2d');
+ let raf=null,last=0,cursor=0,running=false;
+ const rates=[1,2,3,5,8,12,18,25,35,50];
+ function fit(){
+  const a=board.getBoundingClientRect(),b=wrap.getBoundingClientRect();
+  if(!a.width||!a.height)return;
+  overlay.style.left=(a.left-b.left+wrap.scrollLeft)+'px';
+  overlay.style.top=(a.top-b.top+wrap.scrollTop)+'px';
+  overlay.style.width=a.width+'px';overlay.style.height=a.height+'px';
+ }
+ function point(p){
+  const W=readNum('fabricW',300),H=readNum('fabricH',300),sc=Math.min(2.4,720/Math.max(W,H));
+  return {x:(900-Math.min(720,W*sc))/2+Number(p.x)*sc,y:(900-Math.min(720,H*sc))/2+Number(p.y)*sc};
+ }
+ function paint(){
+  fit();g.clearRect(0,0,900,900);
+  if(S.step!==7){overlay.style.display='none';return}
+  overlay.style.display='block';
+  const seq=simSequence||[];let prev=null,needle=seq.length?point(seq[Math.min(Math.max(cursor-1,0),seq.length-1)]):null,color='#176447';
+  for(let i=0;i<Math.min(cursor,seq.length);i++){
+   const st=seq[i],p=point(st);color=st.color||color;
+   if(st.jump||st.travel){
+    if(prev&&$('showJumps').checked){g.save();g.strokeStyle='#6b7770';g.lineWidth=2;g.setLineDash([7,6]);g.beginPath();g.moveTo(prev.x,prev.y);g.lineTo(p.x,p.y);g.stroke();g.restore()}
+    prev=p;continue;
+   }
+   if(prev){
+    g.save();g.lineCap='round';g.strokeStyle='rgba(255,255,255,.98)';g.lineWidth=5;g.beginPath();g.moveTo(prev.x,prev.y);g.lineTo(p.x,p.y);g.stroke();
+    g.strokeStyle='rgba(25,25,25,.55)';g.lineWidth=3.4;g.beginPath();g.moveTo(prev.x,prev.y);g.lineTo(p.x,p.y);g.stroke();
+    g.strokeStyle=st.color||color;g.lineWidth=2.1;g.beginPath();g.moveTo(prev.x,prev.y);g.lineTo(p.x,p.y);g.stroke();g.restore();
+   }
+   prev=p;
+  }
+  if(needle){
+   const pulse=running?(Math.sin(performance.now()/75)+1)/2:0;
+   g.save();g.translate(needle.x,needle.y);g.shadowColor='#0005';g.shadowBlur=5;
+   g.fillStyle='#172820';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.roundRect(-15,-76,30,43,7);g.fill();g.stroke();
+   g.shadowBlur=0;g.fillStyle='#b9c7c0';g.fillRect(-5,-36,10,25);
+   g.fillStyle='#26352f';g.fillRect(-2,-30-10*pulse,4,32);
+   g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.moveTo(0,-8-10*pulse);g.lineTo(0,5);g.stroke();
+   g.fillStyle='#26352f';g.fillRect(-15,5,30,7);
+   g.fillStyle=color;g.beginPath();g.arc(0,5,4,0,Math.PI*2);g.fill();g.restore();
+  }
+  const pct=seq.length?Math.floor(cursor/seq.length*100):0;
+  $('simProgress').value=pct;$('simProgressLabel').textContent=pct+'%';
+  if(running){$('simLiveInfo').textContent='حركة مباشرة · '+cursor.toLocaleString('ar')+' / '+seq.length.toLocaleString('ar')+' نقطة · '+pct+'%';$('status').textContent='محاكاة التطريز: '+pct+'%'}
+ }
+ function halt(){if(raf!==null)cancelAnimationFrame(raf);raf=null;running=false;S.playing=false}
+ function frame(t){
+  if(!running)return;
+  if(!last||t-last>=45){
+   last=t;const rate=rates[Math.max(0,Math.min(9,(Number($('simSpeed').value)||7)-1))];
+   cursor=Math.min(simSequence.length,cursor+rate);simCursor=cursor;paint();
+   if(cursor>=simSequence.length){halt();paint();$('playSim').textContent='▶ إعادة المحاكاة';$('simLiveInfo').textContent='اكتملت المحاكاة: '+simSequence.length.toLocaleString('ar')+' نقطة.';return}
+  }
+  raf=requestAnimationFrame(frame);
+ }
+ function start(){
+  halt();$('stitchView').checked=false;simSequence=buildSimulationSequence();
+  if(!simSequence.length){cursor=simCursor=0;paint();$('simLiveInfo').textContent='لم يتم العثور على نقاط غرز صالحة. الكائنات: '+S.objects.length+'.';return}
+  if(cursor>=simSequence.length)cursor=0;
+  simCursor=cursor;running=true;S.playing=true;last=0;paint();
+  $('playSim').textContent='⏸ المحاكاة تعمل…';raf=requestAnimationFrame(frame);
+ }
+ function pause(){
+  if(running){halt();paint();$('playSim').textContent='▶ استئناف المحاكاة';$('simLiveInfo').textContent='توقفت مؤقتاً عند '+(simSequence.length?Math.round(cursor/simSequence.length*100):0)+'%'}
+  else start();
+ }
+ function reset(){
+  halt();simSequence=buildSimulationSequence();cursor=simCursor=0;paint();
+  $('simProgress').value=0;$('simProgressLabel').textContent='0%';$('playSim').textContent='▶ تشغيل المحاكاة';
+  $('simLiveInfo').textContent='جاهز من البداية · '+simSequence.length.toLocaleString('ar')+' نقطة.';
+ }
+ const originalSetStep=setStep;
+ setStep=function(n){originalSetStep(n);if(S.step!==7){halt();overlay.style.display='none'}else{simSequence=buildSimulationSequence();cursor=simCursor=0;paint()}};
+ $('playSim').onclick=start;$('pauseSim').onclick=pause;$('stopSim').onclick=()=>{halt();paint();$('simLiveInfo').textContent='توقفت المحاكاة عند '+(simSequence.length?Math.round(cursor/simSequence.length*100):0)+'%'};
+ $('resetSim').onclick=reset;
+ $('showAllStitches').onclick=()=>{halt();simSequence=buildSimulationSequence();cursor=simCursor=simSequence.length;paint();$('simLiveInfo').textContent='عرض كامل للمسارات. أعد من البداية ثم شغّل للحركة.'};
+ $('simProgress').oninput=e=>{halt();simSequence=buildSimulationSequence();cursor=simCursor=Math.round(simSequence.length*Number(e.target.value)/100);paint()};
+ $('stitchView').onchange=()=>{if(S.step===7){if($('stitchView').checked){halt();cursor=simCursor=simSequence.length}else if(cursor>=simSequence.length)cursor=simCursor=0;paint()}};
+ $('showJumps').addEventListener('change',()=>{if(S.step===7)paint()});
+ window.addEventListener('resize',()=>{if(S.step===7)paint()});
+ if(S.step===7)paint();
+})();
+
 </script>
 
 
